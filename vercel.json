@@ -1,0 +1,24 @@
+{
+  "installCommand": "cd WEB/web-pemetaan-peminatan && npm install",
+  "buildCommand": "cd WEB/web-pemetaan-peminatan && npm run build",
+  "outputDirectory": "WEB/web-pemetaan-peminatan/dist",
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "WEB/backend-web-api/*.py"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.py"
+    },
+    {
+      "source": "/api",
+      "destination": "/api/index.py"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

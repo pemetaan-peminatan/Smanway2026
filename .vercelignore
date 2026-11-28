@@ -1,0 +1,14 @@
+.git
+.venv
+venv
+node_modules
+__pycache__
+*.pyc
+*.db
+*.sqlite3
+.env
+.env.local
+WEB/backend-web-api/.venv
+WEB/backend-web-api/.env
+WEB/backend-web-api/*.db
+WEB/web-pemetaan-peminatan/node_modules

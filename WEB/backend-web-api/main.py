@@ -66,6 +66,24 @@ allowed_origins = [
     o.strip().rstrip("/") for o in raw_origins.split(",") if o.strip()
 ]
 
+class StripApiPrefixMiddleware:
+    """Mendukung akses baik via /api/... (Vercel 1-project & Vite proxy) maupun /... (langsung)."""
+
+    def __init__(self, asgi_app):
+        self.asgi_app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http":
+            path = scope.get("path", "")
+            if path == "/api" or path.startswith("/api/"):
+                new_path = path[4:] or "/"
+                scope = dict(scope)
+                scope["path"] = new_path
+                scope["raw_path"] = new_path.encode("ascii")
+                scope["root_path"] = "/api"
+        await self.asgi_app(scope, receive, send)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"] if "*" in allowed_origins else allowed_origins,
@@ -79,6 +97,10 @@ app.add_middleware(
 async def _ensure_db_middleware(request, call_next):
     ensure_database_initialized()
     return await call_next(request)
+
+
+# Terluar: strip prefix /api sebelum middleware lain dan router
+app.add_middleware(StripApiPrefixMiddleware)
 
 
 def _get_active_tahun_ajaran(db: Session) -> models.TahunAjaran:

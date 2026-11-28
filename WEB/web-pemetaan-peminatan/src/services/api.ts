@@ -17,8 +17,7 @@ import type {
   UpdateProfilRequest,
 } from '../types/api';
 
-const RAW_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+const RAW_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 export const API_BASE_URL = RAW_BASE_URL.replace(/\/+$/, '');
 
 const REQUEST_TIMEOUT_MS = 120_000;
