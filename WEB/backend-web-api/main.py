@@ -1,0 +1,1067 @@
+from contextlib import asynccontextmanager
+import io
+import os
+import re
+import threading
+from typing import List, Optional
+
+from fastapi import Depends, FastAPI, HTTPException, Response, status
+from fastapi.middleware.cors import CORSMiddleware
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from sqlalchemy.orm import Session
+
+import models
+import schemas
+from database import SessionLocal, engine, get_db as _raw_get_db
+from security import (
+    create_access_token,
+    get_current_user,
+    hash_password,
+    require_admin,
+    verify_password,
+)
+from seed import seed_initial_data
+
+_init_lock = threading.Lock()
+_db_initialized = False
+
+
+def ensure_database_initialized() -> None:
+    """Pastikan tabel & seed awal selalu siap (aman untuk lokal maupun Vercel serverless)."""
+    global _db_initialized
+    if _db_initialized:
+        return
+    with _init_lock:
+        if _db_initialized:
+            return
+        models.Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            seed_initial_data(db)
+        finally:
+            db.close()
+        _db_initialized = True
+
+
+def get_db():
+    ensure_database_initialized()
+    yield from _raw_get_db()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    ensure_database_initialized()
+    yield
+
+
+app = FastAPI(
+    title="API Website Pemetaan Peminatan SMAN 1 Wanayasa (Multi-Tahun Ajaran)",
+    version="2.1.0",
+    lifespan=lifespan,
+)
+
+raw_origins = os.getenv("CORS_ORIGINS", "*")
+allowed_origins = [
+    o.strip().rstrip("/") for o in raw_origins.split(",") if o.strip()
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"] if "*" in allowed_origins else allowed_origins,
+    allow_credentials=False if "*" in allowed_origins else True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.middleware("http")
+async def _ensure_db_middleware(request, call_next):
+    ensure_database_initialized()
+    return await call_next(request)
+
+
+def _get_active_tahun_ajaran(db: Session) -> models.TahunAjaran:
+    ta = (
+        db.query(models.TahunAjaran)
+        .filter(models.TahunAjaran.is_active.is_(True))
+        .first()
+    )
+    if not ta:
+        ta = (
+            db.query(models.TahunAjaran)
+            .order_by(models.TahunAjaran.id_tahun_ajaran.desc())
+            .first()
+        )
+    if not ta:
+        raise HTTPException(
+            status_code=500,
+            detail="Belum ada Tahun Ajaran terdaftar di sistem.",
+        )
+    return ta
+
+
+def _resolve_tahun_ajaran(
+    db: Session, tahun_ajaran_id: Optional[int] = None
+) -> models.TahunAjaran:
+    if tahun_ajaran_id is None:
+        return _get_active_tahun_ajaran(db)
+    ta = (
+        db.query(models.TahunAjaran)
+        .filter(models.TahunAjaran.id_tahun_ajaran == tahun_ajaran_id)
+        .first()
+    )
+    if not ta:
+        raise HTTPException(
+            status_code=404, detail="Tahun ajaran tidak ditemukan."
+        )
+    return ta
+
+
+def _serialize_siswa(s: models.Siswa) -> dict:
+    ta = s.tahun_ajaran
+    return {
+        "id_siswa": s.id_siswa,
+        "id_tahun_ajaran": s.id_tahun_ajaran,
+        "nama_tahun_ajaran": ta.nama_tahun_ajaran if ta else None,
+        "is_tahun_aktif": bool(ta.is_active) if ta else False,
+        "nisn": s.nisn,
+        "nama_lengkap": s.nama_lengkap,
+        "tempat_tanggal_lahir": s.tempat_tanggal_lahir,
+        "alamat_siswa": s.alamat_siswa,
+        "status_keluarga": s.status_keluarga,
+        "anak_ke": s.anak_ke,
+        "asal_sekolah": s.asal_sekolah,
+        "nama_ayah": s.nama_ayah,
+        "pekerjaan_ayah": s.pekerjaan_ayah,
+        "nama_ibu": s.nama_ibu,
+        "pekerjaan_ibu": s.pekerjaan_ibu,
+        "alamat_ortu": s.alamat_ortu,
+        "no_telp_ortu": s.no_telp_ortu,
+        "nama_wali": s.nama_wali,
+        "pekerjaan_wali": s.pekerjaan_wali,
+        "alamat_wali": s.alamat_wali,
+        "no_telp_wali": s.no_telp_wali,
+        "nilai_raport": s.nilai_raport,
+        "nilai_literasi": s.nilai_literasi,
+        "nilai_numerasi": s.nilai_numerasi,
+        "id_angket_pilihan": s.id_angket_pilihan,
+        "skor_spk": s.skor_spk,
+        "status_validasi_nilai": s.status_validasi_nilai,
+        "id_kelas_diterima": s.id_kelas_diterima,
+    }
+
+
+def _serialize_tahun_ajaran_summary(db: Session, ta: models.TahunAjaran) -> dict:
+    kelas_list = (
+        db.query(models.Kelas)
+        .filter(models.Kelas.id_tahun_ajaran == ta.id_tahun_ajaran)
+        .all()
+    )
+    jumlah_siswa = (
+        db.query(models.Siswa)
+        .filter(models.Siswa.id_tahun_ajaran == ta.id_tahun_ajaran)
+        .count()
+    )
+    jumlah_diterima = (
+        db.query(models.Siswa)
+        .filter(
+            models.Siswa.id_tahun_ajaran == ta.id_tahun_ajaran,
+            models.Siswa.id_kelas_diterima.isnot(None),
+        )
+        .count()
+    )
+    return {
+        "id_tahun_ajaran": ta.id_tahun_ajaran,
+        "nama_tahun_ajaran": ta.nama_tahun_ajaran,
+        "is_active": ta.is_active,
+        "created_at": ta.created_at.isoformat() if ta.created_at else None,
+        "jumlah_siswa": jumlah_siswa,
+        "jumlah_kelas": len(kelas_list),
+        "jumlah_diterima": jumlah_diterima,
+        "total_kuota": sum(k.kuota_kelas for k in kelas_list),
+    }
+
+
+@app.get("/")
+def read_root():
+    return {
+        "status": "online",
+        "service": "Backend Website Pemetaan Peminatan SMAN 1 Wanayasa (Multi-Tahun Ajaran)",
+    }
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+
+
+@app.get("/peminatan/")
+def get_daftar_peminatan(db: Session = Depends(get_db)):
+    items = (
+        db.query(models.Peminatan)
+        .order_by(models.Peminatan.id_peminatan.asc())
+        .all()
+    )
+    return [
+        {
+            "id_peminatan": p.id_peminatan,
+            "nama_peminatan": p.nama_peminatan,
+            "kapasitas_total": p.kapasitas_total,
+        }
+        for p in items
+    ]
+
+
+# ==========================================
+# MANAJEMEN TAHUN AJARAN & HISTORI
+# ==========================================
+
+
+@app.get("/tahun-ajaran/aktif")
+def get_tahun_ajaran_aktif(db: Session = Depends(get_db)):
+    ta = _get_active_tahun_ajaran(db)
+    return {
+        "id_tahun_ajaran": ta.id_tahun_ajaran,
+        "nama_tahun_ajaran": ta.nama_tahun_ajaran,
+        "is_active": ta.is_active,
+    }
+
+
+@app.get("/tahun-ajaran/")
+def get_semua_tahun_ajaran(
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    semua = (
+        db.query(models.TahunAjaran)
+        .order_by(models.TahunAjaran.id_tahun_ajaran.desc())
+        .all()
+    )
+    return [_serialize_tahun_ajaran_summary(db, ta) for ta in semua]
+
+
+@app.post("/tahun-ajaran/", status_code=status.HTTP_201_CREATED)
+def buat_tahun_ajaran_baru(
+    data: schemas.BuatTahunAjaranRequest,
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    nama_clean = data.nama_tahun_ajaran.strip()
+    if not nama_clean:
+        raise HTTPException(
+            status_code=400, detail="Nama tahun ajaran tidak boleh kosong."
+        )
+
+    duplikat = (
+        db.query(models.TahunAjaran)
+        .filter(models.TahunAjaran.nama_tahun_ajaran.ilike(nama_clean))
+        .first()
+    )
+    if duplikat:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Tahun ajaran '{nama_clean}' sudah ada di database!",
+        )
+
+    # Simpan referensi tahun ajaran aktif sebelumnya untuk opsi salin struktur kelas
+    ta_sebelumnya = (
+        db.query(models.TahunAjaran)
+        .filter(models.TahunAjaran.is_active.is_(True))
+        .first()
+    )
+
+    # Arsipkan tahun ajaran sebelumnya (data tetap tersimpan utuh!)
+    db.query(models.TahunAjaran).update(
+        {"is_active": False}, synchronize_session=False
+    )
+
+    ta_baru = models.TahunAjaran(
+        nama_tahun_ajaran=nama_clean,
+        is_active=True,
+    )
+    db.add(ta_baru)
+    db.flush()
+
+    kelas_disalin = 0
+    if data.salin_struktur_kelas and ta_sebelumnya:
+        kelas_lama = (
+            db.query(models.Kelas)
+            .filter(models.Kelas.id_tahun_ajaran == ta_sebelumnya.id_tahun_ajaran)
+            .order_by(models.Kelas.id_kelas.asc())
+            .all()
+        )
+        for kl in kelas_lama:
+            db.add(
+                models.Kelas(
+                    id_tahun_ajaran=ta_baru.id_tahun_ajaran,
+                    nama_kelas=kl.nama_kelas,
+                    id_peminatan=kl.id_peminatan,
+                    kuota_kelas=kl.kuota_kelas,
+                )
+            )
+            kelas_disalin += 1
+
+    db.commit()
+    db.refresh(ta_baru)
+
+    pesan_salin = (
+        f" ({kelas_disalin} struktur kelas disalin dari {ta_sebelumnya.nama_tahun_ajaran})"
+        if kelas_disalin > 0 and ta_sebelumnya
+        else ""
+    )
+    return {
+        "status": "Sukses",
+        "pesan": f"Tahun ajaran baru {ta_baru.nama_tahun_ajaran} berhasil dibuat dan diaktifkan{pesan_salin}. Histori tahun sebelumnya tetap tersimpan aman!",
+        "tahun_ajaran": _serialize_tahun_ajaran_summary(db, ta_baru),
+    }
+
+
+@app.put("/tahun-ajaran/{id_tahun_ajaran}/aktifkan")
+def aktifkan_tahun_ajaran(
+    id_tahun_ajaran: int,
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    target = (
+        db.query(models.TahunAjaran)
+        .filter(models.TahunAjaran.id_tahun_ajaran == id_tahun_ajaran)
+        .first()
+    )
+    if not target:
+        raise HTTPException(
+            status_code=404, detail="Tahun ajaran tidak ditemukan."
+        )
+
+    db.query(models.TahunAjaran).update(
+        {"is_active": False}, synchronize_session=False
+    )
+    target.is_active = True
+    db.commit()
+    db.refresh(target)
+
+    return {
+        "status": "Sukses",
+        "pesan": f"Tahun ajaran {target.nama_tahun_ajaran} sekarang menjadi tahun ajaran aktif.",
+        "tahun_ajaran": _serialize_tahun_ajaran_summary(db, target),
+    }
+
+
+# ==========================================
+# AUTENTIKASI
+# ==========================================
+
+
+@app.post("/register/", status_code=status.HTTP_201_CREATED)
+def register_siswa(data: schemas.PendaftaranSiswa, db: Session = Depends(get_db)):
+    nisn_clean = data.nisn.strip()
+    password_plain = data.password.strip()
+    nama_clean = data.nama_lengkap.strip()
+
+    if not nisn_clean or not password_plain or not nama_clean:
+        raise HTTPException(status_code=400, detail="Semua kolom wajib diisi.")
+
+    cek_user = (
+        db.query(models.User).filter(models.User.username == nisn_clean).first()
+    )
+    if cek_user:
+        raise HTTPException(status_code=400, detail="NISN sudah terdaftar!")
+
+    ta_aktif = _get_active_tahun_ajaran(db)
+
+    db_user = models.User(
+        username=nisn_clean,
+        password_hash=hash_password(password_plain),
+        role="siswa",
+    )
+    db.add(db_user)
+    db.flush()
+
+    db_siswa = models.Siswa(
+        id_user=db_user.id_user,
+        id_tahun_ajaran=ta_aktif.id_tahun_ajaran,
+        nisn=nisn_clean,
+        nama_lengkap=nama_clean,
+        status_validasi_nilai="Belum Mengisi Data",
+    )
+    db.add(db_siswa)
+    db.commit()
+
+    return {
+        "status": "Sukses",
+        "pesan": f"Registrasi berhasil untuk Tahun Ajaran {ta_aktif.nama_tahun_ajaran}! Silakan masuk.",
+        "nisn": nisn_clean,
+    }
+
+
+@app.post("/login/")
+def login_user(data: schemas.LoginUser, db: Session = Depends(get_db)):
+    nisn_clean = data.nisn.strip()
+    password_plain = data.password.strip()
+
+    user = db.query(models.User).filter(models.User.username == nisn_clean).first()
+    if not user or not verify_password(password_plain, user.password_hash):
+        raise HTTPException(status_code=401, detail="NISN/Username atau password salah!")
+
+    token = create_access_token(username=user.username, role=user.role)
+
+    return {
+        "status": "Sukses",
+        "pesan": "Login berhasil!",
+        "role": user.role,
+        "nisn": user.username,
+        "access_token": token,
+        "token_type": "bearer",
+    }
+
+
+# ==========================================
+# PORTAL SISWA
+# ==========================================
+
+
+@app.get("/profil-siswa/{nisn}")
+def profil_siswa(
+    nisn: str,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.role != "admin" and current_user.username != nisn:
+        raise HTTPException(
+            status_code=403,
+            detail="Anda tidak memiliki izin melihat profil siswa lain.",
+        )
+
+    siswa = db.query(models.Siswa).filter(models.Siswa.nisn == nisn).first()
+    if not siswa:
+        raise HTTPException(status_code=404, detail="Siswa tidak ditemukan!")
+    return _serialize_siswa(siswa)
+
+
+@app.put("/update-profil/")
+def update_profil_siswa(
+    data: schemas.UpdateProfil,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.role != "admin" and current_user.username != data.nisn:
+        raise HTTPException(
+            status_code=403,
+            detail="Anda hanya dapat mengubah profil milik sendiri.",
+        )
+
+    siswa = db.query(models.Siswa).filter(models.Siswa.nisn == data.nisn).first()
+    if not siswa:
+        raise HTTPException(status_code=404, detail="Siswa tidak ditemukan!")
+
+    if siswa.tahun_ajaran and not siswa.tahun_ajaran.is_active:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Data Tahun Ajaran {siswa.tahun_ajaran.nama_tahun_ajaran} sudah diarsipkan dan bersifat hanya baca.",
+        )
+
+    siswa.tempat_tanggal_lahir = data.tempat_tanggal_lahir
+    siswa.alamat_siswa = data.alamat_siswa
+    siswa.status_keluarga = data.status_keluarga
+    siswa.anak_ke = data.anak_ke
+    siswa.asal_sekolah = data.asal_sekolah
+    siswa.nama_ayah = data.nama_ayah
+    siswa.pekerjaan_ayah = data.pekerjaan_ayah
+    siswa.nama_ibu = data.nama_ibu
+    siswa.pekerjaan_ibu = data.pekerjaan_ibu
+    siswa.alamat_ortu = data.alamat_ortu
+    siswa.no_telp_ortu = data.no_telp_ortu
+    siswa.nama_wali = data.nama_wali
+    siswa.pekerjaan_wali = data.pekerjaan_wali
+    siswa.no_telp_wali = data.no_telp_wali
+    siswa.alamat_wali = data.alamat_wali
+
+    db.commit()
+    return {"status": "Sukses", "pesan": "Profil berhasil diperbarui!"}
+
+
+@app.put("/update-nilai/")
+def update_nilai_siswa(
+    data: schemas.UpdateNilai,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.role != "admin" and current_user.username != data.nisn:
+        raise HTTPException(
+            status_code=403,
+            detail="Anda hanya dapat mengisi nilai milik sendiri.",
+        )
+
+    siswa = db.query(models.Siswa).filter(models.Siswa.nisn == data.nisn).first()
+    if not siswa:
+        raise HTTPException(status_code=404, detail="Siswa tidak ditemukan!")
+
+    if siswa.tahun_ajaran and not siswa.tahun_ajaran.is_active:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Data Tahun Ajaran {siswa.tahun_ajaran.nama_tahun_ajaran} sudah diarsipkan dan tidak dapat diubah.",
+        )
+
+    if siswa.nilai_raport is not None and siswa.nilai_raport > 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Data sudah terkunci! Hubungi Admin untuk mengubah data.",
+        )
+
+    peminatan = (
+        db.query(models.Peminatan)
+        .filter(models.Peminatan.id_peminatan == data.id_angket_pilihan)
+        .first()
+    )
+    if not peminatan:
+        raise HTTPException(status_code=400, detail="Pilihan peminatan tidak valid.")
+
+    siswa.nilai_raport = round(data.nilai_raport, 2)
+    siswa.nilai_literasi = round(data.nilai_literasi, 2)
+    siswa.nilai_numerasi = round(data.nilai_numerasi, 2)
+    siswa.id_angket_pilihan = data.id_angket_pilihan
+    siswa.status_validasi_nilai = "Menunggu Proses Pemetaan"
+    db.commit()
+
+    return {"status": "Sukses", "pesan": "Data akademik berhasil disimpan!"}
+
+
+# ==========================================
+# PORTAL ADMIN (MULTI-TAHUN AJARAN)
+# ==========================================
+
+
+@app.put("/buka-kunci-nilai/{nisn}")
+def buka_kunci_nilai(
+    nisn: str,
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    siswa = db.query(models.Siswa).filter(models.Siswa.nisn == nisn).first()
+    if not siswa:
+        raise HTTPException(status_code=404, detail="Siswa tidak ditemukan!")
+
+    if siswa.tahun_ajaran and not siswa.tahun_ajaran.is_active:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Siswa berasal dari arsip Tahun Ajaran {siswa.tahun_ajaran.nama_tahun_ajaran}. Aktifkan tahun ajaran tersebut terlebih dahulu jika ingin mengubah data.",
+        )
+
+    siswa.nilai_raport = None
+    siswa.nilai_literasi = None
+    siswa.nilai_numerasi = None
+    siswa.id_angket_pilihan = None
+    siswa.status_validasi_nilai = "Belum Mengisi Data"
+    siswa.skor_spk = 0.0
+    siswa.id_kelas_diterima = None
+
+    db.commit()
+    return {
+        "status": "Sukses",
+        "pesan": f"Akses input nilai untuk {siswa.nama_lengkap} telah dibuka!",
+    }
+
+
+@app.post("/setup-peminatan/")
+def setup_peminatan(
+    data: schemas.InputPeminatan,
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    ta_aktif = _get_active_tahun_ajaran(db)
+    nama_pem_upper = data.nama_peminatan.strip().upper()
+    total_kuota = sum(k.kuota_kelas for k in data.daftar_kelas)
+
+    # Validasi nama kelas unik di dalam request
+    nama_kelas_set = set()
+    for k in data.daftar_kelas:
+        clean_name = k.nama_kelas.strip()
+        if clean_name.lower() in nama_kelas_set:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Nama kelas '{clean_name}' duplikat dalam daftar.",
+            )
+        nama_kelas_set.add(clean_name.lower())
+
+    jurusan = (
+        db.query(models.Peminatan)
+        .filter(models.Peminatan.nama_peminatan == nama_pem_upper)
+        .first()
+    )
+    if not jurusan:
+        jurusan = models.Peminatan(
+            nama_peminatan=nama_pem_upper, kapasitas_total=total_kuota
+        )
+        db.add(jurusan)
+        db.flush()
+    else:
+        jurusan.kapasitas_total = total_kuota
+
+    # Cek bentrok nama kelas dengan jurusan lain pada TAHUN AJARAN AKTIF saja
+    kelas_lama_ids = [
+        kl.id_kelas
+        for kl in db.query(models.Kelas)
+        .filter(
+            models.Kelas.id_tahun_ajaran == ta_aktif.id_tahun_ajaran,
+            models.Kelas.id_peminatan == jurusan.id_peminatan,
+        )
+        .all()
+    ]
+    for k in data.daftar_kelas:
+        clean_name = k.nama_kelas.strip()
+        bentrok = (
+            db.query(models.Kelas)
+            .filter(
+                models.Kelas.id_tahun_ajaran == ta_aktif.id_tahun_ajaran,
+                models.Kelas.nama_kelas == clean_name,
+                models.Kelas.id_peminatan != jurusan.id_peminatan,
+            )
+            .first()
+        )
+        if bentrok:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Nama kelas '{clean_name}' sudah digunakan jurusan lain di Tahun Ajaran {ta_aktif.nama_tahun_ajaran}.",
+            )
+
+    # Lepas penempatan siswa & hapus kelas lama HANYA untuk Tahun Ajaran aktif
+    if kelas_lama_ids:
+        db.query(models.Siswa).filter(
+            models.Siswa.id_kelas_diterima.in_(kelas_lama_ids)
+        ).update(
+            {
+                "id_kelas_diterima": None,
+                "status_validasi_nilai": "Menunggu Proses Pemetaan",
+            },
+            synchronize_session=False,
+        )
+        db.query(models.Kelas).filter(
+            models.Kelas.id_kelas.in_(kelas_lama_ids)
+        ).delete(synchronize_session=False)
+        db.flush()
+
+    for kelas in data.daftar_kelas:
+        db.add(
+            models.Kelas(
+                id_tahun_ajaran=ta_aktif.id_tahun_ajaran,
+                nama_kelas=kelas.nama_kelas.strip(),
+                id_peminatan=jurusan.id_peminatan,
+                kuota_kelas=kelas.kuota_kelas,
+            )
+        )
+
+    db.commit()
+    return {
+        "status": "Sukses",
+        "pesan": f"Jurusan {jurusan.nama_peminatan} ({ta_aktif.nama_tahun_ajaran}) dengan total kuota {total_kuota} berhasil diatur!",
+    }
+
+
+@app.post("/eksekusi-penjurusan-global/")
+def eksekusi_penjurusan_global(
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    ta_aktif = _get_active_tahun_ajaran(db)
+
+    semua_siswa = (
+        db.query(models.Siswa)
+        .filter(
+            models.Siswa.id_tahun_ajaran == ta_aktif.id_tahun_ajaran,
+            models.Siswa.nilai_raport.isnot(None),
+            models.Siswa.nilai_literasi.isnot(None),
+            models.Siswa.nilai_numerasi.isnot(None),
+        )
+        .all()
+    )
+
+    if not semua_siswa:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Belum ada siswa pada Tahun Ajaran {ta_aktif.nama_tahun_ajaran} yang mengisi nilai akademik.",
+        )
+
+    # 1. Normalisasi nilai maksimal pada Tahun Ajaran aktif
+    max_raport = max(s.nilai_raport for s in semua_siswa)
+    max_literasi = max(s.nilai_literasi for s in semua_siswa)
+    max_numerasi = max(s.nilai_numerasi for s in semua_siswa)
+
+    # 2. Hitung Skor SPK (SAW): Angket 70%, Raport 15%, Literasi 7.5%, Numerasi 7.5%
+    for s in semua_siswa:
+        r_angket = 1.0
+        r_raport = s.nilai_raport / max_raport if max_raport > 0 else 0.0
+        r_literasi = s.nilai_literasi / max_literasi if max_literasi > 0 else 0.0
+        r_numerasi = s.nilai_numerasi / max_numerasi if max_numerasi > 0 else 0.0
+
+        s.skor_spk = (
+            (0.70 * r_angket)
+            + (0.15 * r_raport)
+            + (0.075 * r_literasi)
+            + (0.075 * r_numerasi)
+        )
+        s.id_kelas_diterima = None
+        s.status_validasi_nilai = "Menunggu Proses Pemetaan"
+
+    # 3. Urutkan dari skor tertinggi ke terendah
+    siswa_sorted = sorted(semua_siswa, key=lambda x: x.skor_spk, reverse=True)
+
+    # 4. Siapkan keranjang kuota kelas HANYA untuk Tahun Ajaran aktif
+    semua_kelas = (
+        db.query(models.Kelas)
+        .filter(models.Kelas.id_tahun_ajaran == ta_aktif.id_tahun_ajaran)
+        .order_by(models.Kelas.id_kelas.asc())
+        .all()
+    )
+    sisa_kuota = {
+        k.id_kelas: {
+            "nama": k.nama_kelas,
+            "sisa": k.kuota_kelas,
+            "id_pem": k.id_peminatan,
+        }
+        for k in semua_kelas
+    }
+    pem_map = {
+        p.id_peminatan: p.nama_peminatan for p in db.query(models.Peminatan).all()
+    }
+
+    hasil_diterima = []
+
+    # 5. Distribusikan siswa ke kelas sesuai pilihan dan sisa kuota
+    for s in siswa_sorted:
+        pilihan_jurusan = s.id_angket_pilihan
+        if not pilihan_jurusan:
+            s.status_validasi_nilai = "DITOLAK (TIDAK MEMILIH JURUSAN)"
+            continue
+
+        kelas_terpilih = None
+        for k_id, k_info in sisa_kuota.items():
+            if k_info["id_pem"] == pilihan_jurusan and k_info["sisa"] > 0:
+                kelas_terpilih = k_id
+                break
+
+        if kelas_terpilih is not None:
+            nama_kelas = sisa_kuota[kelas_terpilih]["nama"]
+            s.id_kelas_diterima = kelas_terpilih
+            s.status_validasi_nilai = f"DITERIMA DI {nama_kelas}"
+            sisa_kuota[kelas_terpilih]["sisa"] -= 1
+
+            if len(hasil_diterima) < 20:
+                hasil_diterima.append(
+                    {
+                        "nama": s.nama_lengkap,
+                        "kelas": nama_kelas,
+                        "skor_akhir": round(s.skor_spk, 4),
+                    }
+                )
+        else:
+            nama_pem = pem_map.get(pilihan_jurusan, "JURUSAN")
+            s.status_validasi_nilai = f"DITOLAK DARI {nama_pem} (KUOTA PENUH)"
+
+    db.commit()
+    return {
+        "status": "Sukses",
+        "jurusan": f"Distribusi Massal — Tahun Ajaran {ta_aktif.nama_tahun_ajaran}",
+        "kuota_tersedia": sum(k["sisa"] for k in sisa_kuota.values()),
+        "siswa_diterima": hasil_diterima,
+    }
+
+
+@app.get("/daftar-kelas/")
+def get_daftar_kelas(
+    tahun_ajaran_id: Optional[int] = None,
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    ta = _resolve_tahun_ajaran(db, tahun_ajaran_id)
+    semua_kelas = (
+        db.query(models.Kelas)
+        .filter(models.Kelas.id_tahun_ajaran == ta.id_tahun_ajaran)
+        .order_by(models.Kelas.id_kelas.asc())
+        .all()
+    )
+    hasil = []
+    for k in semua_kelas:
+        jumlah_siswa = (
+            db.query(models.Siswa)
+            .filter(
+                models.Siswa.id_tahun_ajaran == ta.id_tahun_ajaran,
+                models.Siswa.id_kelas_diterima == k.id_kelas,
+            )
+            .count()
+        )
+        hasil.append(
+            {
+                "id_kelas": k.id_kelas,
+                "id_tahun_ajaran": ta.id_tahun_ajaran,
+                "nama_tahun_ajaran": ta.nama_tahun_ajaran,
+                "nama_kelas": k.nama_kelas,
+                "kuota_maksimal": k.kuota_kelas,
+                "terisi": jumlah_siswa,
+            }
+        )
+    return hasil
+
+
+@app.get("/kelas/{id_kelas}/siswa")
+def get_siswa_per_kelas(
+    id_kelas: int,
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    kelas = db.query(models.Kelas).filter(models.Kelas.id_kelas == id_kelas).first()
+    if not kelas:
+        raise HTTPException(status_code=404, detail="Kelas tidak ditemukan.")
+
+    daftar_siswa = (
+        db.query(models.Siswa)
+        .filter(models.Siswa.id_kelas_diterima == id_kelas)
+        .order_by(models.Siswa.skor_spk.desc())
+        .all()
+    )
+
+    hasil_siswa = [
+        {
+            "nisn": s.nisn,
+            "nama_lengkap": s.nama_lengkap,
+            "skor": round(s.skor_spk or 0.0, 4),
+            "asal_sekolah": s.asal_sekolah,
+        }
+        for s in daftar_siswa
+    ]
+
+    ta = kelas.tahun_ajaran
+    return {
+        "nama_kelas": kelas.nama_kelas,
+        "nama_tahun_ajaran": ta.nama_tahun_ajaran if ta else None,
+        "is_tahun_aktif": bool(ta.is_active) if ta else False,
+        "jumlah_siswa": len(hasil_siswa),
+        "data_siswa": hasil_siswa,
+    }
+
+
+@app.get("/siswa-ditolak/")
+def get_siswa_ditolak(
+    tahun_ajaran_id: Optional[int] = None,
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    ta = _resolve_tahun_ajaran(db, tahun_ajaran_id)
+    daftar_siswa = (
+        db.query(models.Siswa)
+        .filter(
+            models.Siswa.id_tahun_ajaran == ta.id_tahun_ajaran,
+            models.Siswa.status_validasi_nilai.contains("DITOLAK"),
+        )
+        .order_by(models.Siswa.skor_spk.desc())
+        .all()
+    )
+    pem_map = {
+        p.id_peminatan: p.nama_peminatan for p in db.query(models.Peminatan).all()
+    }
+
+    hasil_siswa = []
+    for s in daftar_siswa:
+        nama_pilihan = pem_map.get(s.id_angket_pilihan, "Tidak Memilih")
+        hasil_siswa.append(
+            {
+                "nisn": s.nisn,
+                "nama_lengkap": s.nama_lengkap,
+                "skor": round(s.skor_spk or 0.0, 4),
+                "asal_sekolah": s.asal_sekolah,
+                "pilihan_jurusan": nama_pilihan,
+            }
+        )
+
+    return {
+        "nama_kelas": f"Daftar Siswa Tertolak ({ta.nama_tahun_ajaran})",
+        "nama_tahun_ajaran": ta.nama_tahun_ajaran,
+        "is_tahun_aktif": ta.is_active,
+        "jumlah_siswa": len(hasil_siswa),
+        "data_siswa": hasil_siswa,
+    }
+
+
+@app.get("/cari-siswa/")
+def cari_siswa_global(
+    q: str = "",
+    tahun_ajaran_id: Optional[int] = None,
+    semua_tahun: bool = False,
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    q_clean = q.strip()
+    if not q_clean:
+        return []
+
+    query = db.query(models.Siswa).filter(
+        models.Siswa.nama_lengkap.ilike(f"%{q_clean}%")
+        | models.Siswa.nisn.contains(q_clean)
+    )
+    if not semua_tahun:
+        ta = _resolve_tahun_ajaran(db, tahun_ajaran_id)
+        query = query.filter(models.Siswa.id_tahun_ajaran == ta.id_tahun_ajaran)
+
+    hasil = query.order_by(models.Siswa.id_tahun_ajaran.desc()).limit(30).all()
+    return [_serialize_siswa(s) for s in hasil]
+
+
+def _write_styled_sheet(wb: Workbook, title: str, headers: List[str], rows: List[List]):
+    safe_title = title[:31]
+    ws = wb.create_sheet(title=safe_title)
+    ws.append(headers)
+
+    header_fill = PatternFill(
+        start_color="1E3A8A", end_color="1E3A8A", fill_type="solid"
+    )
+    header_font = Font(bold=True, color="FFFFFF")
+
+    for col_idx in range(1, len(headers) + 1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+
+    for row in rows:
+        ws.append(row)
+
+    for col_idx, h in enumerate(headers, start=1):
+        max_len = len(str(h))
+        for r in rows[:200]:
+            val = r[col_idx - 1] if col_idx - 1 < len(r) else ""
+            max_len = max(max_len, len(str(val or "")))
+        col_letter = ws.cell(row=1, column=col_idx).column_letter
+        ws.column_dimensions[col_letter].width = min(max_len + 4, 42)
+
+
+@app.get("/export-laporan/")
+def export_laporan(
+    tahun_ajaran_id: Optional[int] = None,
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    ta = _resolve_tahun_ajaran(db, tahun_ajaran_id)
+    siswa_all = (
+        db.query(models.Siswa)
+        .filter(models.Siswa.id_tahun_ajaran == ta.id_tahun_ajaran)
+        .order_by(models.Siswa.nama_lengkap.asc())
+        .all()
+    )
+    kelas_all = {
+        k.id_kelas: k.nama_kelas
+        for k in db.query(models.Kelas)
+        .filter(models.Kelas.id_tahun_ajaran == ta.id_tahun_ajaran)
+        .all()
+    }
+    pem_all = {
+        p.id_peminatan: p.nama_peminatan for p in db.query(models.Peminatan).all()
+    }
+
+    base_headers = [
+        "Tahun Ajaran",
+        "NISN",
+        "Nama Lengkap",
+        "Tempat Tanggal Lahir",
+        "Alamat",
+        "Status Keluarga",
+        "Anak Ke",
+        "Asal Sekolah",
+        "Nama Ayah",
+        "Pekerjaan Ayah",
+        "Nama Ibu",
+        "Pekerjaan Ibu",
+        "Alamat Ortu",
+        "No Telp Ortu",
+        "Nama Wali",
+        "Pekerjaan Wali",
+        "Alamat Wali",
+        "No Telp Wali",
+        "Nilai Raport",
+        "Nilai Literasi",
+        "Nilai Numerasi",
+        "Pilihan Jurusan",
+    ]
+    after_headers = base_headers + ["Skor SPK", "Status Kelulusan", "Kelas Penempatan"]
+
+    rows_mentah = []
+    rows_setelah = []
+    by_jurusan = {}
+    by_kelas = {}
+    rows_akun = []
+
+    for s in siswa_all:
+        nama_pem = pem_all.get(s.id_angket_pilihan, "Belum Memilih")
+        nama_kelas = kelas_all.get(s.id_kelas_diterima, "Belum Ada")
+        status_akhir = s.status_validasi_nilai or "Belum Mengisi Data"
+        alamat_ortu = (
+            s.alamat_siswa if s.alamat_ortu == "Sama dengan siswa" else s.alamat_ortu
+        )
+
+        base_row = [
+            ta.nama_tahun_ajaran,
+            s.nisn,
+            s.nama_lengkap,
+            s.tempat_tanggal_lahir or "",
+            s.alamat_siswa or "",
+            s.status_keluarga or "",
+            s.anak_ke or "",
+            s.asal_sekolah or "",
+            s.nama_ayah or "",
+            s.pekerjaan_ayah or "",
+            s.nama_ibu or "",
+            s.pekerjaan_ibu or "",
+            alamat_ortu or "",
+            s.no_telp_ortu or "",
+            s.nama_wali or "",
+            s.pekerjaan_wali or "",
+            s.alamat_wali or "",
+            s.no_telp_wali or "",
+            s.nilai_raport if s.nilai_raport is not None else "",
+            s.nilai_literasi if s.nilai_literasi is not None else "",
+            s.nilai_numerasi if s.nilai_numerasi is not None else "",
+            nama_pem,
+        ]
+        rows_mentah.append(base_row)
+
+        skor_val = round(s.skor_spk or 0.0, 4)
+        after_row = base_row + [skor_val, status_akhir, nama_kelas]
+        rows_setelah.append(after_row)
+
+        if "DITERIMA" in status_akhir.upper():
+            by_jurusan.setdefault(nama_pem, []).append((skor_val, after_row))
+            by_kelas.setdefault(nama_kelas, []).append((skor_val, after_row))
+
+        rows_akun.append([ta.nama_tahun_ajaran, s.nama_lengkap, s.nisn, status_akhir])
+
+    wb = Workbook()
+    wb.remove(wb.active)
+
+    _write_styled_sheet(wb, "Data Mentah", base_headers, rows_mentah)
+    _write_styled_sheet(wb, "Data Setelah Diolah", after_headers, rows_setelah)
+
+    for jurusan, items in sorted(by_jurusan.items()):
+        sorted_rows = [r for _, r in sorted(items, key=lambda x: x[0], reverse=True)]
+        _write_styled_sheet(wb, f"Jurusan {jurusan}", after_headers, sorted_rows)
+
+    for kelas, items in sorted(by_kelas.items()):
+        sorted_rows = [r for _, r in sorted(items, key=lambda x: x[0], reverse=True)]
+        _write_styled_sheet(wb, f"Kelas {kelas}", after_headers, sorted_rows)
+
+    _write_styled_sheet(
+        wb,
+        "Daftar Akun Siswa",
+        ["Tahun Ajaran", "Nama Lengkap", "Username (NISN)", "Status Pemetaan"],
+        rows_akun,
+    )
+
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+
+    safe_year_slug = re.sub(r"[^A-Za-z0-9_-]+", "-", ta.nama_tahun_ajaran).strip("-")
+    filename = f"Laporan_Pemetaan_Siswa_{safe_year_slug}.xlsx"
+    headers = {"Content-Disposition": f"attachment; filename={filename}"}
+    return Response(
+        content=buffer.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers=headers,
+    )

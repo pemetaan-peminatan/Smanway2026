@@ -1,0 +1,26 @@
+# Dependencies & Virtual Environments
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Build Outputs
+dist/
+build/
+
+# Local Environment & Databases (jangan pernah di-push ke GitHub)
+.env
+.env.local
+*.local
+*.db
+*.sqlite3
+
+# Large Archives & OS/Editor Files
+*.zip
+*.rar
+*.7z
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
