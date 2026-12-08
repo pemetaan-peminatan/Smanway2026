@@ -95,6 +95,7 @@ export interface ProfilSiswaResponse {
   nilai_literasi: number | null;
   nilai_numerasi: number | null;
   id_angket_pilihan: number | null;
+  id_angket_pilihan_2: number | null;
   skor_spk: number | null;
   status_validasi_nilai: string | null;
   id_kelas_diterima?: number | null;
@@ -125,6 +126,7 @@ export interface UpdateNilaiRequest {
   nilai_literasi: number;
   nilai_numerasi: number;
   id_angket_pilihan: number;
+  id_angket_pilihan_2: number;
 }
 
 export interface InputKelas {
@@ -141,12 +143,16 @@ export interface SiswaDiterima {
   nama: string;
   kelas: string;
   skor_akhir: number;
+  jalur_pilihan?: string | null;
 }
 
 export interface EksekusiResponse {
   status: string;
   jurusan: string;
   kuota_tersedia: number;
+  diterima_pilihan_1?: number;
+  diterima_pilihan_2?: number;
+  total_ditolak?: number;
   siswa_diterima: SiswaDiterima[];
 }
 
@@ -165,6 +171,8 @@ export interface SiswaDetail {
   skor: number | null;
   asal_sekolah: string | null;
   pilihan_jurusan?: string | null;
+  pilihan_jurusan_2?: string | null;
+  jalur_pilihan?: string | null;
 }
 
 export interface DetailKelasResponse {

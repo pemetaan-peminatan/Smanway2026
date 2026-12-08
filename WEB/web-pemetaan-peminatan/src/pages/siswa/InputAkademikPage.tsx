@@ -7,6 +7,7 @@ import {
   Loader2,
   ArrowLeft,
   AlertTriangle,
+  Info,
 } from 'lucide-react';
 import { api, ApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -29,7 +30,8 @@ export function InputAkademikPage() {
   const [nilaiRaport, setNilaiRaport] = useState('');
   const [nilaiLiterasi, setNilaiLiterasi] = useState('');
   const [nilaiNumerasi, setNilaiNumerasi] = useState('');
-  const [idAngket, setIdAngket] = useState('');
+  const [idAngket1, setIdAngket1] = useState('');
+  const [idAngket2, setIdAngket2] = useState('');
 
   useEffect(() => {
     const loadOldData = async () => {
@@ -44,7 +46,9 @@ export function InputAkademikPage() {
         if (data.nilai_numerasi != null)
           setNilaiNumerasi(String(data.nilai_numerasi));
         if (data.id_angket_pilihan != null)
-          setIdAngket(String(data.id_angket_pilihan));
+          setIdAngket1(String(data.id_angket_pilihan));
+        if (data.id_angket_pilihan_2 != null)
+          setIdAngket2(String(data.id_angket_pilihan_2));
       } catch {
         // Ignore initial load errors, user can still submit
       } finally {
@@ -60,6 +64,13 @@ export function InputAkademikPage() {
       profil.nilai_raport > 0) ||
     profil?.is_tahun_aktif === false;
 
+  const handleSelectPilihan1 = (idStr: string) => {
+    setIdAngket1(idStr);
+    if (idAngket2 === idStr) {
+      setIdAngket2('');
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!session?.nisn) return;
@@ -67,7 +78,8 @@ export function InputAkademikPage() {
     const valRaport = Number.parseFloat(nilaiRaport);
     const valLiterasi = Number.parseFloat(nilaiLiterasi);
     const valNumerasi = Number.parseFloat(nilaiNumerasi);
-    const valAngket = Number.parseInt(idAngket, 10);
+    const valAngket1 = Number.parseInt(idAngket1, 10);
+    const valAngket2 = Number.parseInt(idAngket2, 10);
 
     if (Number.isNaN(valRaport) || valRaport < 0 || valRaport > 100) {
       showToast('Nilai rata-rata raport harus dalam rentang 0 - 100', 'error');
@@ -81,8 +93,16 @@ export function InputAkademikPage() {
       showToast('Skor psikotes numerasi harus dalam rentang 0 - 150', 'error');
       return;
     }
-    if (Number.isNaN(valAngket) || valAngket <= 0) {
-      showToast('Silakan pilih peminatan jurusan terlebih dahulu', 'error');
+    if (Number.isNaN(valAngket1) || valAngket1 <= 0) {
+      showToast('Silakan pilih Peminatan Pilihan 1 (Utama) terlebih dahulu', 'error');
+      return;
+    }
+    if (Number.isNaN(valAngket2) || valAngket2 <= 0) {
+      showToast('Silakan pilih Peminatan Pilihan 2 (Alternatif) terlebih dahulu', 'error');
+      return;
+    }
+    if (valAngket1 === valAngket2) {
+      showToast('Pilihan 2 tidak boleh sama dengan Pilihan 1', 'error');
       return;
     }
 
@@ -93,7 +113,8 @@ export function InputAkademikPage() {
         nilai_raport: valRaport,
         nilai_literasi: valLiterasi,
         nilai_numerasi: valNumerasi,
-        id_angket_pilihan: valAngket,
+        id_angket_pilihan: valAngket1,
+        id_angket_pilihan_2: valAngket2,
       });
       showToast(res.pesan || 'Data akademik berhasil disimpan!', 'success');
       navigate('/siswa');
@@ -121,8 +142,8 @@ export function InputAkademikPage() {
           Data Akademik & Peminatan
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Masukkan nilai raport (0 - 100) serta skor psikotes literasi & numerasi
-          (0 - 150).
+          Masukkan nilai raport (0 - 100), skor psikotes literasi & numerasi (0 - 150),
+          serta tentukan Peminatan Pilihan 1 & Pilihan 2.
         </p>
       </div>
 
@@ -148,30 +169,44 @@ export function InputAkademikPage() {
             </div>
           </div>
 
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="rounded-2xl bg-slate-50 p-4">
               <p className="text-xs font-medium text-slate-500">Nilai Raport</p>
               <p className="mt-1 text-xl font-extrabold text-slate-900">
-                {profil?.nilai_raport}
+                {profil?.nilai_raport ?? '-'}
               </p>
             </div>
             <div className="rounded-2xl bg-slate-50 p-4">
               <p className="text-xs font-medium text-slate-500">Literasi</p>
               <p className="mt-1 text-xl font-extrabold text-slate-900">
-                {profil?.nilai_literasi}
+                {profil?.nilai_literasi ?? '-'}
               </p>
             </div>
             <div className="rounded-2xl bg-slate-50 p-4">
               <p className="text-xs font-medium text-slate-500">Numerasi</p>
               <p className="mt-1 text-xl font-extrabold text-slate-900">
-                {profil?.nilai_numerasi}
+                {profil?.nilai_numerasi ?? '-'}
               </p>
             </div>
-            <div className="rounded-2xl bg-blue-50 p-4">
-              <p className="text-xs font-medium text-blue-600">Peminatan</p>
-              <p className="mt-1 text-xl font-extrabold text-blue-800">
-                {getJurusanName(profil?.id_angket_pilihan)}
-              </p>
+            <div className="rounded-2xl bg-amber-50 p-4 sm:col-span-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <p className="text-xs font-semibold text-amber-700">
+                    Pilihan Peminatan 1 (Utama)
+                  </p>
+                  <p className="mt-0.5 text-lg font-extrabold text-amber-950">
+                    {getJurusanName(profil?.id_angket_pilihan)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-blue-700">
+                    Pilihan Peminatan 2 (Alternatif)
+                  </p>
+                  <p className="mt-0.5 text-lg font-extrabold text-blue-950">
+                    {getJurusanName(profil?.id_angket_pilihan_2)}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -185,8 +220,18 @@ export function InputAkademikPage() {
             <p className="text-xs leading-relaxed font-medium">
               <strong>Perhatian:</strong> Setelah disimpan, data akademik dan
               pilihan jurusan akan <strong>otomatis terkunci</strong> untuk menjaga
-              validitas perhitungan SPK. Pastikan semua angka sudah benar sebelum
-              menyimpan.
+              validitas perhitungan SPK. Pastikan semua angka dan pilihan sudah
+              benar sebelum menyimpan.
+            </p>
+          </div>
+
+          <div className="flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 text-blue-900">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+            <p className="text-xs leading-relaxed">
+              Skor SPK dihitung dari <strong>Nilai Rapor (50%)</strong>,{' '}
+              <strong>Literasi (25%)</strong>, dan{' '}
+              <strong>Numerasi (25%)</strong>. Peminatan Pilihan 1 & 2 berfungsi
+              sebagai filter penjurusan sesuai ketersediaan kuota.
             </p>
           </div>
 
@@ -196,7 +241,7 @@ export function InputAkademikPage() {
                 htmlFor="raport"
                 className="mb-1.5 block text-xs font-bold tracking-wide text-slate-700 uppercase"
               >
-                Rata-rata Nilai Raport (0 - 100)
+                Rata-rata Nilai Raport (0 - 100) — Bobot 50%
               </label>
               <input
                 id="raport"
@@ -219,7 +264,7 @@ export function InputAkademikPage() {
                   htmlFor="literasi"
                   className="mb-1.5 block text-xs font-bold tracking-wide text-slate-700 uppercase"
                 >
-                  Skor Literasi (0 - 150)
+                  Skor Literasi (0 - 150) — Bobot 25%
                 </label>
                 <input
                   id="literasi"
@@ -241,7 +286,7 @@ export function InputAkademikPage() {
                   htmlFor="numerasi"
                   className="mb-1.5 block text-xs font-bold tracking-wide text-slate-700 uppercase"
                 >
-                  Skor Numerasi (0 - 150)
+                  Skor Numerasi (0 - 150) — Bobot 25%
                 </label>
                 <input
                   id="numerasi"
@@ -262,27 +307,71 @@ export function InputAkademikPage() {
 
           <hr className="border-slate-100" />
 
+          {/* Pilihan 1 */}
           <div>
-            <div className="mb-3 flex items-center gap-2">
+            <div className="mb-1 flex items-center gap-2">
               <GraduationCap className="h-5 w-5 text-amber-600" />
               <h2 className="text-base font-bold text-slate-900">
-                Pilihan Peminatan Jurusan
+                Peminatan Pilihan 1 (Prioritas Utama)
               </h2>
             </div>
+            <p className="mb-3 text-xs text-slate-500">
+              Jurusan pertama yang diprioritaskan saat seleksi penjurusan.
+            </p>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {JURUSAN_OPTIONS.map((j) => {
-                const selected = idAngket === String(j.id);
+                const idStr = String(j.id);
+                const selected = idAngket1 === idStr;
                 return (
                   <button
                     key={j.id}
                     type="button"
                     disabled={saving}
-                    onClick={() => setIdAngket(String(j.id))}
+                    onClick={() => handleSelectPilihan1(idStr)}
                     className={`rounded-2xl border px-4 py-3.5 text-sm font-bold transition ${
                       selected
                         ? 'border-amber-500 bg-amber-50 text-amber-900 ring-2 ring-amber-500/25'
                         : 'border-slate-200 bg-slate-50/60 text-slate-700 hover:border-slate-300 hover:bg-white'
+                    }`}
+                  >
+                    {j.nama}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Pilihan 2 */}
+          <div>
+            <div className="mb-1 flex items-center gap-2">
+              <GraduationCap className="h-5 w-5 text-blue-600" />
+              <h2 className="text-base font-bold text-slate-900">
+                Peminatan Pilihan 2 (Alternatif)
+              </h2>
+            </div>
+            <p className="mb-3 text-xs text-slate-500">
+              Jurusan cadangan jika kuota pada Pilihan 1 sudah penuh (harus berbeda
+              dari Pilihan 1).
+            </p>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {JURUSAN_OPTIONS.map((j) => {
+                const idStr = String(j.id);
+                const isSameAsFirst = idAngket1 === idStr;
+                const selected = idAngket2 === idStr;
+                return (
+                  <button
+                    key={j.id}
+                    type="button"
+                    disabled={saving || isSameAsFirst}
+                    onClick={() => setIdAngket2(idStr)}
+                    className={`rounded-2xl border px-4 py-3.5 text-sm font-bold transition ${
+                      isSameAsFirst
+                        ? 'cursor-not-allowed border-slate-100 bg-slate-100 text-slate-400 line-through'
+                        : selected
+                          ? 'border-blue-500 bg-blue-50 text-blue-900 ring-2 ring-blue-500/25'
+                          : 'border-slate-200 bg-slate-50/60 text-slate-700 hover:border-slate-300 hover:bg-white'
                     }`}
                   >
                     {j.nama}

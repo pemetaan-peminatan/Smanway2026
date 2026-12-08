@@ -38,6 +38,7 @@ class UpdateNilai(BaseModel):
     nilai_literasi: float = Field(..., ge=0.0, le=150.0)
     nilai_numerasi: float = Field(..., ge=0.0, le=150.0)
     id_angket_pilihan: int = Field(..., ge=1)
+    id_angket_pilihan_2: Optional[int] = Field(default=None, ge=1)
 
 
 class InputKelas(BaseModel):

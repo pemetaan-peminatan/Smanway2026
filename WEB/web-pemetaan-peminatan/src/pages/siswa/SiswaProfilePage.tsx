@@ -149,8 +149,12 @@ export function SiswaProfilePage() {
             <DetailRow label="Skor Literasi" value={profil?.nilai_literasi ?? '0.0'} />
             <DetailRow label="Skor Numerasi" value={profil?.nilai_numerasi ?? '0.0'} />
             <DetailRow
-              label="Pilihan Peminatan"
+              label="Pilihan Peminatan 1 (Utama)"
               value={getJurusanName(profil?.id_angket_pilihan)}
+            />
+            <DetailRow
+              label="Pilihan Peminatan 2 (Alternatif)"
+              value={getJurusanName(profil?.id_angket_pilihan_2)}
             />
             <DetailRow
               label="Skor SPK"

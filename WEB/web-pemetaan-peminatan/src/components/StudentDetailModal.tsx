@@ -133,11 +133,19 @@ export function StudentDetailModal({
                   </p>
                 </div>
               </div>
-              <div className="mt-3 flex items-center justify-between rounded-xl bg-white/80 px-3.5 py-2 text-sm">
-                <span className="text-slate-500">Pilihan Peminatan</span>
-                <span className="font-bold text-slate-900">
-                  {getJurusanName(student.id_angket_pilihan)}
-                </span>
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="flex items-center justify-between rounded-xl bg-white/80 px-3.5 py-2 text-sm">
+                  <span className="text-slate-500">Pilihan 1 (Utama)</span>
+                  <span className="font-bold text-amber-800">
+                    {getJurusanName(student.id_angket_pilihan)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-xl bg-white/80 px-3.5 py-2 text-sm">
+                  <span className="text-slate-500">Pilihan 2 (Alternatif)</span>
+                  <span className="font-bold text-blue-800">
+                    {getJurusanName(student.id_angket_pilihan_2)}
+                  </span>
+                </div>
               </div>
             </section>
 

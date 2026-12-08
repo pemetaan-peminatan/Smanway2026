@@ -215,8 +215,10 @@ export function AdminDetailKelasPage() {
                   <th className="px-6 py-3.5">No</th>
                   <th className="px-6 py-3.5">Siswa</th>
                   <th className="px-6 py-3.5">Asal Sekolah</th>
-                  {isDitolak && (
-                    <th className="px-6 py-3.5">Peminatan Dipilih</th>
+                  {isDitolak ? (
+                    <th className="px-6 py-3.5">Pilihan 1 & 2</th>
+                  ) : (
+                    <th className="px-6 py-3.5">Jalur</th>
                   )}
                   <th className="px-6 py-3.5 text-right">Skor SPK</th>
                   <th className="px-6 py-3.5 text-right">Aksi</th>
@@ -245,11 +247,34 @@ export function AdminDetailKelasPage() {
                       <td className="px-6 py-4 text-slate-600">
                         {parsed.school}
                       </td>
-                      {isDitolak && (
+                      {isDitolak ? (
                         <td className="px-6 py-4">
-                          <span className="inline-flex rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 ring-1 ring-rose-200">
-                            {siswa.pilihan_jurusan || parsed.chosenMajor || '-'}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 ring-1 ring-rose-200">
+                              1. {siswa.pilihan_jurusan || parsed.chosenMajor || '-'}
+                            </span>
+                            {siswa.pilihan_jurusan_2 && (
+                              <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-slate-200">
+                                2. {siswa.pilihan_jurusan_2}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                      ) : (
+                        <td className="px-6 py-4">
+                          {siswa.jalur_pilihan ? (
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                                siswa.jalur_pilihan === 'Pilihan 2'
+                                  ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200'
+                                  : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                              }`}
+                            >
+                              {siswa.jalur_pilihan}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-400">-</span>
+                          )}
                         </td>
                       )}
                       <td className="px-6 py-4 text-right font-mono font-bold text-blue-700">

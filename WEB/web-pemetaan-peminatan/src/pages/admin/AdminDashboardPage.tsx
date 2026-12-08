@@ -236,10 +236,12 @@ export function AdminDashboardPage() {
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-blue-100/85">
                 Hitung skor SPK seluruh siswa Tahun Ajaran aktif berdasarkan bobot{' '}
-                <strong>Angket (70%)</strong>, <strong>Raport (15%)</strong>,{' '}
-                <strong>Literasi (7,5%)</strong>, dan{' '}
-                <strong>Numerasi (7,5%)</strong>, lalu distribusikan otomatis ke
-                kelas sesuai kuota. Data tahun ajaran sebelumnya tetap aman.
+                <strong>Nilai Rapor (50%)</strong>,{' '}
+                <strong>Literasi (25%)</strong>, dan{' '}
+                <strong>Numerasi (25%)</strong>. Peminatan berfungsi sebagai{' '}
+                <strong>filter penjurusan 2 tahap</strong>: memprioritaskan{' '}
+                <strong>Pilihan 1</strong> terlebih dahulu, lalu mengalokasikan sisa
+                kuota ke <strong>Pilihan 2</strong>.
               </p>
             </div>
 
@@ -287,7 +289,19 @@ export function AdminDashboardPage() {
                   Hasil Distribusi: {hasil.jurusan}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Menampilkan hingga 20 peringkat teratas • Sisa kuota:{' '}
+                  Top 20 peringkat • Pilihan 1:{' '}
+                  <strong className="text-emerald-700">
+                    {hasil.diterima_pilihan_1 ?? '-'}
+                  </strong>{' '}
+                  • Pilihan 2:{' '}
+                  <strong className="text-indigo-700">
+                    {hasil.diterima_pilihan_2 ?? '-'}
+                  </strong>{' '}
+                  • Tertolak:{' '}
+                  <strong className="text-rose-600">
+                    {hasil.total_ditolak ?? 0}
+                  </strong>{' '}
+                  • Sisa kuota:{' '}
                   <strong className="text-slate-700">{hasil.kuota_tersedia}</strong>
                 </p>
               </div>
@@ -308,6 +322,7 @@ export function AdminDashboardPage() {
                     <th className="px-6 py-3.5">Peringkat</th>
                     <th className="px-6 py-3.5">Nama Siswa</th>
                     <th className="px-6 py-3.5">Kelas Penempatan</th>
+                    <th className="px-6 py-3.5">Jalur</th>
                     <th className="px-6 py-3.5 text-right">Skor Akhir SPK</th>
                   </tr>
                 </thead>
@@ -338,6 +353,17 @@ export function AdminDashboardPage() {
                       <td className="px-6 py-3.5">
                         <span className="inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
                           {item.kelas}
+                        </span>
+                      </td>
+                      <td className="px-6 py-3.5">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            item.jalur_pilihan === 'Pilihan 2'
+                              ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200'
+                              : 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
+                          }`}
+                        >
+                          {item.jalur_pilihan || 'Pilihan 1'}
                         </span>
                       </td>
                       <td className="px-6 py-3.5 text-right font-mono font-bold text-blue-700">

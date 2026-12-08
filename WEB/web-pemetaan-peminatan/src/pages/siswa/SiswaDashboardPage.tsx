@@ -163,11 +163,11 @@ export function SiswaDashboardPage() {
               <Compass className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-extrabold text-slate-900">
-            {getJurusanName(profil?.id_angket_pilihan)}
+          <p className="mt-3 text-xl font-extrabold text-slate-900">
+            1. {getJurusanName(profil?.id_angket_pilihan)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Pilihan utama angket peminatan
+          <p className="mt-1 text-xs font-semibold text-slate-500">
+            2. {getJurusanName(profil?.id_angket_pilihan_2)} (Alternatif)
           </p>
         </div>
 
@@ -262,7 +262,8 @@ export function SiswaDashboardPage() {
                 </p>
               </div>
               <div className="mt-5 text-xs font-bold text-amber-800">
-                Pilihan tercatat: {getJurusanName(profil?.id_angket_pilihan)}
+                Pilihan 1: {getJurusanName(profil?.id_angket_pilihan)} • Pilihan 2:{' '}
+                {getJurusanName(profil?.id_angket_pilihan_2)}
               </div>
             </button>
           ) : (
@@ -285,7 +286,7 @@ export function SiswaDashboardPage() {
                 </h3>
                 <p className="mt-1 text-sm leading-relaxed text-slate-500">
                   Masukkan rata-rata nilai raport, skor literasi, skor numerasi, dan
-                  pilih jurusan peminatan utama Anda.
+                  tentukan jurusan peminatan Pilihan 1 & 2 Anda.
                 </p>
               </div>
               <div className="mt-5 flex items-center gap-1.5 text-sm font-bold text-amber-600">

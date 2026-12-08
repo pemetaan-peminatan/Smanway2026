@@ -131,11 +131,14 @@ class Siswa(Base):
     no_telp_wali = Column(String(32), nullable=True)
     alamat_wali = Column(String(255), nullable=True)
 
-    # Data Akademik
+    # Data Akademik & Filter Peminatan (Pilihan 1 & 2)
     nilai_raport = Column(Float, nullable=True)
     nilai_literasi = Column(Float, nullable=True)
     nilai_numerasi = Column(Float, nullable=True)
     id_angket_pilihan = Column(
+        Integer, ForeignKey("tb_peminatan.id_peminatan"), nullable=True
+    )
+    id_angket_pilihan_2 = Column(
         Integer, ForeignKey("tb_peminatan.id_peminatan"), nullable=True
     )
 

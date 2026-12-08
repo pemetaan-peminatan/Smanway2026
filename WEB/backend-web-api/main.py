@@ -9,6 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
 import models
@@ -27,8 +28,23 @@ _init_lock = threading.Lock()
 _db_initialized = False
 
 
+def _ensure_schema_migrations() -> None:
+    """Tambahkan kolom baru secara otomatis ke tabel eksisting (SQLite & Supabase PostgreSQL)."""
+    inspector = inspect(engine)
+    if "tb_siswa" in inspector.get_table_names():
+        existing_cols = {col["name"] for col in inspector.get_columns("tb_siswa")}
+        if "id_angket_pilihan_2" not in existing_cols:
+            with engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "ALTER TABLE tb_siswa ADD COLUMN id_angket_pilihan_2 INTEGER "
+                        "REFERENCES tb_peminatan(id_peminatan)"
+                    )
+                )
+
+
 def ensure_database_initialized() -> None:
-    """Pastikan tabel & seed awal selalu siap (aman untuk lokal maupun Vercel serverless)."""
+    """Pastikan tabel, migrasi kolom, & seed awal selalu siap (lokal maupun Vercel serverless)."""
     global _db_initialized
     if _db_initialized:
         return
@@ -36,6 +52,7 @@ def ensure_database_initialized() -> None:
         if _db_initialized:
             return
         models.Base.metadata.create_all(bind=engine)
+        _ensure_schema_migrations()
         db = SessionLocal()
         try:
             seed_initial_data(db)
@@ -168,6 +185,7 @@ def _serialize_siswa(s: models.Siswa) -> dict:
         "nilai_literasi": s.nilai_literasi,
         "nilai_numerasi": s.nilai_numerasi,
         "id_angket_pilihan": s.id_angket_pilihan,
+        "id_angket_pilihan_2": s.id_angket_pilihan_2,
         "skor_spk": s.skor_spk,
         "status_validasi_nilai": s.status_validasi_nilai,
         "id_kelas_diterima": s.id_kelas_diterima,
@@ -530,18 +548,37 @@ def update_nilai_siswa(
             detail="Data sudah terkunci! Hubungi Admin untuk mengubah data.",
         )
 
-    peminatan = (
+    peminatan_1 = (
         db.query(models.Peminatan)
         .filter(models.Peminatan.id_peminatan == data.id_angket_pilihan)
         .first()
     )
-    if not peminatan:
-        raise HTTPException(status_code=400, detail="Pilihan peminatan tidak valid.")
+    if not peminatan_1:
+        raise HTTPException(
+            status_code=400, detail="Pilihan peminatan 1 tidak valid."
+        )
+
+    if data.id_angket_pilihan_2 is not None:
+        if data.id_angket_pilihan_2 == data.id_angket_pilihan:
+            raise HTTPException(
+                status_code=400,
+                detail="Pilihan peminatan 2 tidak boleh sama dengan Pilihan peminatan 1.",
+            )
+        peminatan_2 = (
+            db.query(models.Peminatan)
+            .filter(models.Peminatan.id_peminatan == data.id_angket_pilihan_2)
+            .first()
+        )
+        if not peminatan_2:
+            raise HTTPException(
+                status_code=400, detail="Pilihan peminatan 2 tidak valid."
+            )
 
     siswa.nilai_raport = round(data.nilai_raport, 2)
     siswa.nilai_literasi = round(data.nilai_literasi, 2)
     siswa.nilai_numerasi = round(data.nilai_numerasi, 2)
     siswa.id_angket_pilihan = data.id_angket_pilihan
+    siswa.id_angket_pilihan_2 = data.id_angket_pilihan_2
     siswa.status_validasi_nilai = "Menunggu Proses Pemetaan"
     db.commit()
 
@@ -573,6 +610,7 @@ def buka_kunci_nilai(
     siswa.nilai_literasi = None
     siswa.nilai_numerasi = None
     siswa.id_angket_pilihan = None
+    siswa.id_angket_pilihan_2 = None
     siswa.status_validasi_nilai = "Belum Mengisi Data"
     siswa.skor_spk = 0.0
     siswa.id_kelas_diterima = None
@@ -708,24 +746,32 @@ def eksekusi_penjurusan_global(
     max_literasi = max(s.nilai_literasi for s in semua_siswa)
     max_numerasi = max(s.nilai_numerasi for s in semua_siswa)
 
-    # 2. Hitung Skor SPK (SAW): Angket 70%, Raport 15%, Literasi 7.5%, Numerasi 7.5%
+    # 2. Hitung Skor SPK (SAW): Nilai Rapor 50%, Literasi 25%, Numerasi 25%
+    # (Peminatan tidak lagi masuk bobot skor, melainkan menjadi filter penjurusan Pilihan 1 & 2)
     for s in semua_siswa:
-        r_angket = 1.0
         r_raport = s.nilai_raport / max_raport if max_raport > 0 else 0.0
         r_literasi = s.nilai_literasi / max_literasi if max_literasi > 0 else 0.0
         r_numerasi = s.nilai_numerasi / max_numerasi if max_numerasi > 0 else 0.0
 
         s.skor_spk = (
-            (0.70 * r_angket)
-            + (0.15 * r_raport)
-            + (0.075 * r_literasi)
-            + (0.075 * r_numerasi)
+            (0.50 * r_raport)
+            + (0.25 * r_literasi)
+            + (0.25 * r_numerasi)
         )
         s.id_kelas_diterima = None
         s.status_validasi_nilai = "Menunggu Proses Pemetaan"
 
-    # 3. Urutkan dari skor tertinggi ke terendah
-    siswa_sorted = sorted(semua_siswa, key=lambda x: x.skor_spk, reverse=True)
+    # 3. Urutkan dari skor tertinggi ke terendah (tie-breaker: raport, literasi, numerasi)
+    siswa_sorted = sorted(
+        semua_siswa,
+        key=lambda x: (
+            x.skor_spk,
+            x.nilai_raport or 0.0,
+            x.nilai_literasi or 0.0,
+            x.nilai_numerasi or 0.0,
+        ),
+        reverse=True,
+    )
 
     # 4. Siapkan keranjang kuota kelas HANYA untuk Tahun Ajaran aktif
     semua_kelas = (
@@ -746,44 +792,86 @@ def eksekusi_penjurusan_global(
         p.id_peminatan: p.nama_peminatan for p in db.query(models.Peminatan).all()
     }
 
-    hasil_diterima = []
+    def _cari_kelas_tersedia(id_peminatan: Optional[int]) -> Optional[int]:
+        if not id_peminatan:
+            return None
+        for k_id, k_info in sisa_kuota.items():
+            if k_info["id_pem"] == id_peminatan and k_info["sisa"] > 0:
+                return k_id
+        return None
 
-    # 5. Distribusikan siswa ke kelas sesuai pilihan dan sisa kuota
+    semua_diterima = []
+    belum_tertampung = []
+    diterima_pilihan_1 = 0
+    diterima_pilihan_2 = 0
+    total_ditolak = 0
+
+    # 5A. TAHAP 1 — Filter berdasarkan Pilihan Peminatan 1 (prioritas utama per jurusan)
     for s in siswa_sorted:
-        pilihan_jurusan = s.id_angket_pilihan
-        if not pilihan_jurusan:
+        if not s.id_angket_pilihan and not s.id_angket_pilihan_2:
             s.status_validasi_nilai = "DITOLAK (TIDAK MEMILIH JURUSAN)"
+            total_ditolak += 1
             continue
 
-        kelas_terpilih = None
-        for k_id, k_info in sisa_kuota.items():
-            if k_info["id_pem"] == pilihan_jurusan and k_info["sisa"] > 0:
-                kelas_terpilih = k_id
-                break
-
+        kelas_terpilih = _cari_kelas_tersedia(s.id_angket_pilihan)
         if kelas_terpilih is not None:
             nama_kelas = sisa_kuota[kelas_terpilih]["nama"]
             s.id_kelas_diterima = kelas_terpilih
-            s.status_validasi_nilai = f"DITERIMA DI {nama_kelas}"
+            s.status_validasi_nilai = f"DITERIMA DI {nama_kelas} (PILIHAN 1)"
             sisa_kuota[kelas_terpilih]["sisa"] -= 1
-
-            if len(hasil_diterima) < 20:
-                hasil_diterima.append(
-                    {
-                        "nama": s.nama_lengkap,
-                        "kelas": nama_kelas,
-                        "skor_akhir": round(s.skor_spk, 4),
-                    }
-                )
+            diterima_pilihan_1 += 1
+            semua_diterima.append(
+                {
+                    "nama": s.nama_lengkap,
+                    "kelas": nama_kelas,
+                    "skor_akhir": round(s.skor_spk, 4),
+                    "jalur_pilihan": "Pilihan 1",
+                }
+            )
         else:
-            nama_pem = pem_map.get(pilihan_jurusan, "JURUSAN")
-            s.status_validasi_nilai = f"DITOLAK DARI {nama_pem} (KUOTA PENUH)"
+            belum_tertampung.append(s)
+
+    # 5B. TAHAP 2 — Filter berdasarkan Pilihan Peminatan 2 pada sisa kuota kelas
+    for s in belum_tertampung:
+        kelas_terpilih = _cari_kelas_tersedia(s.id_angket_pilihan_2)
+        if kelas_terpilih is not None:
+            nama_kelas = sisa_kuota[kelas_terpilih]["nama"]
+            s.id_kelas_diterima = kelas_terpilih
+            s.status_validasi_nilai = f"DITERIMA DI {nama_kelas} (PILIHAN 2)"
+            sisa_kuota[kelas_terpilih]["sisa"] -= 1
+            diterima_pilihan_2 += 1
+            semua_diterima.append(
+                {
+                    "nama": s.nama_lengkap,
+                    "kelas": nama_kelas,
+                    "skor_akhir": round(s.skor_spk, 4),
+                    "jalur_pilihan": "Pilihan 2",
+                }
+            )
+        else:
+            nama_p1 = pem_map.get(s.id_angket_pilihan, "JURUSAN")
+            if s.id_angket_pilihan_2:
+                nama_p2 = pem_map.get(s.id_angket_pilihan_2, "JURUSAN")
+                s.status_validasi_nilai = (
+                    f"DITOLAK DARI {nama_p1} & {nama_p2} (KUOTA PENUH)"
+                )
+            else:
+                s.status_validasi_nilai = f"DITOLAK DARI {nama_p1} (KUOTA PENUH)"
+            total_ditolak += 1
+
+    # Urutkan ringkasan top 20 berdasarkan skor akhir tertinggi
+    hasil_diterima = sorted(
+        semua_diterima, key=lambda item: item["skor_akhir"], reverse=True
+    )[:20]
 
     db.commit()
     return {
         "status": "Sukses",
         "jurusan": f"Distribusi Massal — Tahun Ajaran {ta_aktif.nama_tahun_ajaran}",
         "kuota_tersedia": sum(k["sisa"] for k in sisa_kuota.values()),
+        "diterima_pilihan_1": diterima_pilihan_1,
+        "diterima_pilihan_2": diterima_pilihan_2,
+        "total_ditolak": total_ditolak,
         "siswa_diterima": hasil_diterima,
     }
 
@@ -841,15 +929,25 @@ def get_siswa_per_kelas(
         .all()
     )
 
-    hasil_siswa = [
-        {
-            "nisn": s.nisn,
-            "nama_lengkap": s.nama_lengkap,
-            "skor": round(s.skor_spk or 0.0, 4),
-            "asal_sekolah": s.asal_sekolah,
-        }
-        for s in daftar_siswa
-    ]
+    hasil_siswa = []
+    for s in daftar_siswa:
+        status_up = (s.status_validasi_nilai or "").upper()
+        jalur = (
+            "Pilihan 2"
+            if "(PILIHAN 2)" in status_up
+            else "Pilihan 1"
+            if "(PILIHAN 1)" in status_up
+            else None
+        )
+        hasil_siswa.append(
+            {
+                "nisn": s.nisn,
+                "nama_lengkap": s.nama_lengkap,
+                "skor": round(s.skor_spk or 0.0, 4),
+                "asal_sekolah": s.asal_sekolah,
+                "jalur_pilihan": jalur,
+            }
+        )
 
     ta = kelas.tahun_ajaran
     return {
@@ -883,14 +981,20 @@ def get_siswa_ditolak(
 
     hasil_siswa = []
     for s in daftar_siswa:
-        nama_pilihan = pem_map.get(s.id_angket_pilihan, "Tidak Memilih")
+        nama_pilihan_1 = pem_map.get(s.id_angket_pilihan, "Tidak Memilih")
+        nama_pilihan_2 = (
+            pem_map.get(s.id_angket_pilihan_2, "-")
+            if s.id_angket_pilihan_2
+            else None
+        )
         hasil_siswa.append(
             {
                 "nisn": s.nisn,
                 "nama_lengkap": s.nama_lengkap,
                 "skor": round(s.skor_spk or 0.0, 4),
                 "asal_sekolah": s.asal_sekolah,
-                "pilihan_jurusan": nama_pilihan,
+                "pilihan_jurusan": nama_pilihan_1,
+                "pilihan_jurusan_2": nama_pilihan_2,
             }
         )
 
@@ -968,12 +1072,13 @@ def export_laporan(
         .order_by(models.Siswa.nama_lengkap.asc())
         .all()
     )
-    kelas_all = {
-        k.id_kelas: k.nama_kelas
-        for k in db.query(models.Kelas)
+    kelas_objs = (
+        db.query(models.Kelas)
         .filter(models.Kelas.id_tahun_ajaran == ta.id_tahun_ajaran)
         .all()
-    }
+    )
+    kelas_all = {k.id_kelas: k.nama_kelas for k in kelas_objs}
+    kelas_pem_all = {k.id_kelas: k.id_peminatan for k in kelas_objs}
     pem_all = {
         p.id_peminatan: p.nama_peminatan for p in db.query(models.Peminatan).all()
     }
@@ -1000,9 +1105,15 @@ def export_laporan(
         "Nilai Raport",
         "Nilai Literasi",
         "Nilai Numerasi",
-        "Pilihan Jurusan",
+        "Pilihan Jurusan 1",
+        "Pilihan Jurusan 2",
     ]
-    after_headers = base_headers + ["Skor SPK", "Status Kelulusan", "Kelas Penempatan"]
+    after_headers = base_headers + [
+        "Skor SPK",
+        "Status Kelulusan",
+        "Jurusan Diterima",
+        "Kelas Penempatan",
+    ]
 
     rows_mentah = []
     rows_setelah = []
@@ -1011,8 +1122,19 @@ def export_laporan(
     rows_akun = []
 
     for s in siswa_all:
-        nama_pem = pem_all.get(s.id_angket_pilihan, "Belum Memilih")
+        nama_pem_1 = pem_all.get(s.id_angket_pilihan, "Belum Memilih")
+        nama_pem_2 = (
+            pem_all.get(s.id_angket_pilihan_2, "-")
+            if s.id_angket_pilihan_2
+            else "-"
+        )
         nama_kelas = kelas_all.get(s.id_kelas_diterima, "Belum Ada")
+        id_pem_diterima = kelas_pem_all.get(s.id_kelas_diterima)
+        nama_jurusan_diterima = (
+            pem_all.get(id_pem_diterima, "Belum Ada")
+            if id_pem_diterima
+            else "Belum Ada"
+        )
         status_akhir = s.status_validasi_nilai or "Belum Mengisi Data"
         alamat_ortu = (
             s.alamat_siswa if s.alamat_ortu == "Sama dengan siswa" else s.alamat_ortu
@@ -1040,16 +1162,24 @@ def export_laporan(
             s.nilai_raport if s.nilai_raport is not None else "",
             s.nilai_literasi if s.nilai_literasi is not None else "",
             s.nilai_numerasi if s.nilai_numerasi is not None else "",
-            nama_pem,
+            nama_pem_1,
+            nama_pem_2,
         ]
         rows_mentah.append(base_row)
 
         skor_val = round(s.skor_spk or 0.0, 4)
-        after_row = base_row + [skor_val, status_akhir, nama_kelas]
+        after_row = base_row + [
+            skor_val,
+            status_akhir,
+            nama_jurusan_diterima,
+            nama_kelas,
+        ]
         rows_setelah.append(after_row)
 
         if "DITERIMA" in status_akhir.upper():
-            by_jurusan.setdefault(nama_pem, []).append((skor_val, after_row))
+            by_jurusan.setdefault(nama_jurusan_diterima, []).append(
+                (skor_val, after_row)
+            )
             by_kelas.setdefault(nama_kelas, []).append((skor_val, after_row))
 
         rows_akun.append([ta.nama_tahun_ajaran, s.nama_lengkap, s.nisn, status_akhir])
