@@ -29,6 +29,7 @@ export interface TahunAjaranAktif {
 export interface TahunAjaranSummary extends TahunAjaranAktif {
   created_at: string | null;
   jumlah_siswa: number;
+  jumlah_sudah_isi_nilai?: number;
   jumlah_kelas: number;
   jumlah_diterima: number;
   total_kuota: number;

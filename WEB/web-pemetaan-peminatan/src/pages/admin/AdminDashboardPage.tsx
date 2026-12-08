@@ -5,6 +5,7 @@ import {
   Loader2,
   School,
   Users,
+  UserCheck,
   CheckCircle2,
   Sparkles,
   Trophy,
@@ -25,6 +26,7 @@ export function AdminDashboardPage() {
     selectedTahun,
     selectedTahunId,
     isViewingArchive,
+    loadingTahun,
     selectActiveTahun,
     refreshTahunList,
   } = useTahunAjaran();
@@ -47,11 +49,17 @@ export function AdminDashboardPage() {
     }
   }, [selectedTahunId]);
 
+  const handleRefreshAll = useCallback(async () => {
+    await Promise.all([loadRingkasan(), refreshTahunList()]);
+  }, [loadRingkasan, refreshTahunList]);
+
   useEffect(() => {
     setHasil(null);
     loadRingkasan();
   }, [loadRingkasan]);
 
+  const totalAkunSiswa = selectedTahun?.jumlah_siswa ?? 0;
+  const sudahIsiNilai = selectedTahun?.jumlah_sudah_isi_nilai;
   const totalKelas = daftarKelas.length;
   const totalKuota = daftarKelas.reduce((acc, k) => acc + k.kuota_maksimal, 0);
   const totalTerisi = daftarKelas.reduce((acc, k) => acc + k.terisi, 0);
@@ -114,19 +122,38 @@ export function AdminDashboardPage() {
         </div>
         <button
           type="button"
-          onClick={loadRingkasan}
-          disabled={loadingKelas}
+          onClick={handleRefreshAll}
+          disabled={loadingKelas || loadingTahun}
           className="inline-flex items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
         >
           <RefreshCw
-            className={`h-3.5 w-3.5 ${loadingKelas ? 'animate-spin' : ''}`}
+            className={`h-3.5 w-3.5 ${
+              loadingKelas || loadingTahun ? 'animate-spin' : ''
+            }`}
           />
           <span>Muat Ulang</span>
         </button>
       </div>
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="col-span-2 rounded-2xl border border-sky-200/80 bg-gradient-to-br from-white to-sky-50/50 p-5 shadow-xs sm:col-span-1">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold tracking-wider text-sky-700/80 uppercase">
+              Akun Siswa
+            </span>
+            <UserCheck className="h-5 w-5 text-sky-600" />
+          </div>
+          <p className="mt-3 text-2xl font-extrabold text-sky-900">
+            {loadingTahun && !selectedTahun ? '...' : totalAkunSiswa}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {sudahIsiNilai !== undefined
+              ? `${sudahIsiNilai} sudah isi nilai`
+              : `Terdaftar di TA ${selectedTahun?.nama_tahun_ajaran || '-'}`}
+          </p>
+        </div>
+
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold tracking-wider text-slate-400 uppercase">

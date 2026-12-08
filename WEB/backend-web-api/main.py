@@ -203,6 +203,16 @@ def _serialize_tahun_ajaran_summary(db: Session, ta: models.TahunAjaran) -> dict
         .filter(models.Siswa.id_tahun_ajaran == ta.id_tahun_ajaran)
         .count()
     )
+    jumlah_sudah_isi_nilai = (
+        db.query(models.Siswa)
+        .filter(
+            models.Siswa.id_tahun_ajaran == ta.id_tahun_ajaran,
+            models.Siswa.nilai_raport.isnot(None),
+            models.Siswa.nilai_literasi.isnot(None),
+            models.Siswa.nilai_numerasi.isnot(None),
+        )
+        .count()
+    )
     jumlah_diterima = (
         db.query(models.Siswa)
         .filter(
@@ -217,6 +227,7 @@ def _serialize_tahun_ajaran_summary(db: Session, ta: models.TahunAjaran) -> dict
         "is_active": ta.is_active,
         "created_at": ta.created_at.isoformat() if ta.created_at else None,
         "jumlah_siswa": jumlah_siswa,
+        "jumlah_sudah_isi_nilai": jumlah_sudah_isi_nilai,
         "jumlah_kelas": len(kelas_list),
         "jumlah_diterima": jumlah_diterima,
         "total_kuota": sum(k.kuota_kelas for k in kelas_list),
