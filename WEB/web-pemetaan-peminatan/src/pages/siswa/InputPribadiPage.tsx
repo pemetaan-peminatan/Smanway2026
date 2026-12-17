@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   Loader2,
   ArrowLeft,
+  Archive,
 } from 'lucide-react';
 import { api, ApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -246,6 +247,17 @@ export function InputPribadiPage() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-6">
+          {isArsip && (
+            <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3.5 text-amber-950">
+              <Archive className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+              <p className="text-xs leading-relaxed font-medium">
+                <strong>Mode Arsip (Hanya Baca):</strong> Periode tahun ajaran
+                Anda telah selesai dan diarsipkan sehingga biodata tidak dapat
+                diubah lagi.
+              </p>
+            </div>
+          )}
+          <fieldset disabled={isArsip || saving} className="space-y-6">
           {/* Section 1: Data Pribadi */}
           <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
             <div className="mb-5 flex items-center gap-2.5 border-b border-slate-100 pb-4">
@@ -548,6 +560,7 @@ export function InputPribadiPage() {
               </div>
             </div>
           </section>
+          </fieldset>
 
           <div className="flex justify-end gap-3">
             <button

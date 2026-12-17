@@ -13,6 +13,9 @@ import {
   RefreshCw,
   CalendarRange,
   Archive,
+  AlertTriangle,
+  Sliders,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { api, ApiError } from '../../services/api';
 import { useTahunAjaran } from '../../context/TahunAjaranContext';
@@ -60,10 +63,59 @@ export function AdminDashboardPage() {
 
   const totalAkunSiswa = selectedTahun?.jumlah_siswa ?? 0;
   const sudahIsiNilai = selectedTahun?.jumlah_sudah_isi_nilai;
+  const totalDitolak = selectedTahun?.jumlah_ditolak ?? 0;
   const totalKelas = daftarKelas.length;
   const totalKuota = daftarKelas.reduce((acc, k) => acc + k.kuota_maksimal, 0);
   const totalTerisi = daftarKelas.reduce((acc, k) => acc + k.terisi, 0);
   const sisaKuota = Math.max(0, totalKuota - totalTerisi);
+
+  const readinessWarning =
+    !loadingKelas && totalKelas === 0
+      ? 'Belum ada kelas dan kuota yang diatur. Atur kelas terlebih dahulu di menu Pengaturan Kuota sebelum menjalankan SPK.'
+      : !loadingTahun && sudahIsiNilai === 0
+        ? 'Belum ada siswa yang mengisi nilai akademik & pilihan peminatan pada tahun ajaran ini.'
+        : null;
+
+  const adminChecklist = [
+    {
+      step: 1,
+      title: 'Atur Kuota & Kelas',
+      done: totalKelas > 0,
+      desc:
+        totalKelas > 0
+          ? `${totalKelas} kelas (${totalKuota} kursi)`
+          : 'Belum diatur',
+      to: '/admin/kuota',
+      icon: Sliders,
+    },
+    {
+      step: 2,
+      title: 'Siswa Isi Nilai',
+      done: (sudahIsiNilai ?? 0) > 0,
+      desc: `${sudahIsiNilai ?? 0} / ${totalAkunSiswa} akun`,
+      to: '/admin/kelas',
+      icon: UserCheck,
+    },
+    {
+      step: 3,
+      title: 'Eksekusi SPK',
+      done: totalTerisi > 0 || totalDitolak > 0,
+      desc:
+        totalTerisi > 0
+          ? `${totalTerisi} diterima${totalDitolak > 0 ? ` • ${totalDitolak} tertolak` : ''}`
+          : 'Belum dijalankan',
+      to: null as string | null,
+      icon: Play,
+    },
+    {
+      step: 4,
+      title: 'Unduh Excel & Arsip',
+      done: false,
+      desc: 'Ekspor laporan .xlsx',
+      to: '/admin/profil',
+      icon: FileSpreadsheet,
+    },
+  ];
 
   const handleEksekusi = async () => {
     setConfirmOpen(false);
@@ -211,6 +263,67 @@ export function AdminDashboardPage() {
         </div>
       </div>
 
+      {/* Admin Operational Checklist (Active Year) */}
+      {!isViewingArchive && (
+        <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
+          <div className="mb-3.5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="text-xs font-extrabold tracking-wider text-slate-500 uppercase">
+              Alur Kerja Pemetaan TA {selectedTahun?.nama_tahun_ajaran || ''}
+            </h2>
+            <span className="text-xs font-medium text-slate-400">
+              Klik langkah untuk membuka halaman terkait
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {adminChecklist.map((item) => {
+              const Icon = item.icon;
+              const content = (
+                <div
+                  className={`flex h-full items-center gap-3 rounded-2xl border p-3.5 transition ${
+                    item.done
+                      ? 'border-emerald-200 bg-emerald-50/50 hover:border-emerald-300'
+                      : 'border-slate-200/80 bg-slate-50/60 hover:border-blue-300 hover:bg-blue-50/40'
+                  }`}
+                >
+                  <div
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
+                      item.done
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                    }`}
+                  >
+                    {item.done ? (
+                      <CheckCircle2 className="h-4 w-4" />
+                    ) : (
+                      <Icon className="h-4 w-4" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-extrabold text-slate-900">
+                      {item.step}. {item.title}
+                    </p>
+                    <p
+                      className={`truncate text-[11px] font-semibold ${
+                        item.done ? 'text-emerald-700' : 'text-slate-500'
+                      }`}
+                    >
+                      {item.desc}
+                    </p>
+                  </div>
+                </div>
+              );
+              return item.to ? (
+                <Link key={item.step} to={item.to} className="block">
+                  {content}
+                </Link>
+              ) : (
+                <div key={item.step}>{content}</div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Main Action Card: Eksekusi SPK Global (or Archive Info) */}
       {isViewingArchive ? (
         <div className="rounded-3xl border border-amber-200 bg-white p-6 shadow-xs sm:p-8">
@@ -270,6 +383,12 @@ export function AdminDashboardPage() {
                 <strong>Pilihan 1</strong> terlebih dahulu, lalu mengalokasikan sisa
                 kuota ke <strong>Pilihan 2</strong>.
               </p>
+              {readinessWarning && (
+                <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-400/15 px-4 py-3 text-xs font-semibold text-amber-100">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                  <span>{readinessWarning}</span>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col gap-2.5 sm:flex-row lg:flex-col">

@@ -32,6 +32,7 @@ export interface TahunAjaranSummary extends TahunAjaranAktif {
   jumlah_sudah_isi_nilai?: number;
   jumlah_kelas: number;
   jumlah_diterima: number;
+  jumlah_ditolak?: number;
   total_kuota: number;
 }
 
@@ -161,6 +162,8 @@ export interface KelasResponse {
   id_kelas: number;
   id_tahun_ajaran?: number;
   nama_tahun_ajaran?: string | null;
+  id_peminatan?: number;
+  nama_peminatan?: string | null;
   nama_kelas: string;
   kuota_maksimal: number;
   terisi: number;

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -10,10 +11,13 @@ import {
   CalendarRange,
   Archive,
   RotateCcw,
+  HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTahunAjaran } from '../context/TahunAjaranContext';
 import { useToast } from '../context/ToastContext';
+import { HelpGuideModal } from './HelpGuideModal';
+import { ConfirmModal } from './ConfirmModal';
 
 interface NavItem {
   to: string;
@@ -50,10 +54,14 @@ export function AppLayout() {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+
   const isAdmin = session?.role === 'admin';
   const navItems = isAdmin ? ADMIN_NAV : SISWA_NAV;
 
   const handleLogout = () => {
+    setLogoutConfirmOpen(false);
     logout();
     showToast(isAdmin ? 'Admin berhasil logout' : 'Berhasil logout', 'info');
     navigate('/login', { replace: true });
@@ -137,8 +145,8 @@ export function AppLayout() {
         </nav>
 
         {/* Footer Account Card */}
-        <div className="border-t border-slate-100 p-4">
-          <div className="mb-3 rounded-2xl bg-slate-50 px-3.5 py-3">
+        <div className="space-y-2 border-t border-slate-100 p-4">
+          <div className="rounded-2xl bg-slate-50 px-3.5 py-3">
             <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
               {isAdmin ? 'Administrator' : 'Akun Siswa'}
             </p>
@@ -148,7 +156,15 @@ export function AppLayout() {
           </div>
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={() => setHelpOpen(true)}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"
+          >
+            <HelpCircle className="h-4 w-4" />
+            <span>Panduan Penggunaan</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setLogoutConfirmOpen(true)}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-100"
           >
             <LogOut className="h-4 w-4" />
@@ -197,7 +213,16 @@ export function AppLayout() {
             )}
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={() => setHelpOpen(true)}
+              aria-label="Panduan penggunaan"
+              className="inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-blue-50/70 px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Panduan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLogoutConfirmOpen(true)}
               className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
             >
               <LogOut className="h-3.5 w-3.5" />
@@ -265,6 +290,23 @@ export function AppLayout() {
           })}
         </div>
       </nav>
+
+      <HelpGuideModal
+        open={helpOpen}
+        isAdmin={isAdmin}
+        onClose={() => setHelpOpen(false)}
+      />
+
+      <ConfirmModal
+        open={logoutConfirmOpen}
+        title="Keluar dari Aplikasi?"
+        description="Pastikan seluruh perubahan data Anda sudah tersimpan sebelum keluar dari sesi akun ini."
+        confirmLabel="Ya, Keluar"
+        cancelLabel="Batal"
+        variant="danger"
+        onConfirm={handleLogout}
+        onCancel={() => setLogoutConfirmOpen(false)}
+      />
     </div>
   );
 }

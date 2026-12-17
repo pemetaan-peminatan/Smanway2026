@@ -10,6 +10,8 @@ import {
   Loader2,
   ArrowLeft,
   CalendarRange,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 import { api, ApiError } from '../services/api';
 import { useToast } from '../context/ToastContext';
@@ -18,6 +20,7 @@ export function RegisterPage() {
   const [nisn, setNisn] = useState('');
   const [namaLengkap, setNamaLengkap] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [tahunAktif, setTahunAktif] = useState<string | null>(null);
@@ -32,14 +35,35 @@ export function RegisterPage() {
       .catch(() => {});
   }, []);
 
+  const isPasswordMismatch =
+    confirmPassword.length > 0 && password !== confirmPassword;
+  const isPasswordMatch =
+    confirmPassword.length > 0 && password === confirmPassword;
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const nisnTrim = nisn.trim();
     const namaTrim = namaLengkap.trim();
     const passTrim = password.trim();
+    const confirmTrim = confirmPassword.trim();
 
-    if (!nisnTrim || !namaTrim || !passTrim) {
-      showToast('Semua kolom harus diisi!', 'error');
+    if (!nisnTrim || !namaTrim || !passTrim || !confirmTrim) {
+      showToast('Semua kolom wajib diisi!', 'error');
+      return;
+    }
+
+    if (nisnTrim.length < 3) {
+      showToast('NISN minimal harus terdiri dari 3 karakter.', 'error');
+      return;
+    }
+
+    if (passTrim.length < 4) {
+      showToast('Password minimal harus terdiri dari 4 karakter.', 'error');
+      return;
+    }
+
+    if (passTrim !== confirmTrim) {
+      showToast('Konfirmasi password tidak cocok. Periksa kembali.', 'error');
       return;
     }
 
@@ -54,7 +78,7 @@ export function RegisterPage() {
         res.pesan || 'Registrasi berhasil! Silakan masuk dengan akun Anda.',
         'success'
       );
-      navigate('/login', { replace: true });
+      navigate('/login', { replace: true, state: { nisn: nisnTrim } });
     } catch (err) {
       const msg =
         err instanceof ApiError
@@ -150,9 +174,10 @@ export function RegisterPage() {
                 <input
                   id="reg-password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Buat password akun Anda"
+                  placeholder="Minimal 4 karakter"
                   disabled={loading}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pr-11 pl-10 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:outline-none disabled:opacity-60"
                 />
@@ -169,6 +194,49 @@ export function RegisterPage() {
                   )}
                 </button>
               </div>
+              <p className="mt-1 text-[11px] text-slate-400">
+                Catat atau ingat password Anda baik-baik untuk login kembali.
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="reg-confirm-password"
+                className="mb-1.5 block text-xs font-bold tracking-wide text-slate-700 uppercase"
+              >
+                Konfirmasi Password
+              </label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  id="reg-confirm-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Ketik ulang password Anda"
+                  disabled={loading}
+                  className={`w-full rounded-xl border bg-slate-50/70 py-3 pr-4 pl-10 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:ring-4 focus:outline-none disabled:opacity-60 ${
+                    isPasswordMismatch
+                      ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-500/10'
+                      : isPasswordMatch
+                        ? 'border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/10'
+                        : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/10'
+                  }`}
+                />
+              </div>
+              {isPasswordMismatch && (
+                <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-rose-600">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  <span>Password tidak cocok</span>
+                </p>
+              )}
+              {isPasswordMatch && (
+                <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>Password cocok</span>
+                </p>
+              )}
             </div>
 
             <button

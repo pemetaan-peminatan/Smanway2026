@@ -54,3 +54,7 @@ class InputPeminatan(BaseModel):
 class BuatTahunAjaranRequest(BaseModel):
     nama_tahun_ajaran: str = Field(..., min_length=4, max_length=32)
     salin_struktur_kelas: bool = True
+
+
+class ResetPasswordSiswaRequest(BaseModel):
+    password_baru: str = Field(..., min_length=4, max_length=128)

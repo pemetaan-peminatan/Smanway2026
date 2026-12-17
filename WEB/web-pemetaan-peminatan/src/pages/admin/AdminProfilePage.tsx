@@ -360,6 +360,14 @@ export function AdminProfilePage() {
                         </strong>{' '}
                         Diterima
                       </span>
+                      {(ta.jumlah_ditolak ?? 0) > 0 && (
+                        <span>
+                          <strong className="text-rose-600">
+                            {ta.jumlah_ditolak}
+                          </strong>{' '}
+                          Tertolak
+                        </span>
+                      )}
                       <span>
                         Kuota:{' '}
                         <strong className="text-slate-700">

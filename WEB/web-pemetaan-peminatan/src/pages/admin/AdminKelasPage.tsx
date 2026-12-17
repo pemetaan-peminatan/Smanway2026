@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Search,
@@ -14,7 +14,11 @@ import {
 import { api, ApiError } from '../../services/api';
 import { useTahunAjaran } from '../../context/TahunAjaranContext';
 import { useToast } from '../../context/ToastContext';
-import type { KelasResponse, ProfilSiswaResponse } from '../../types/api';
+import {
+  JURUSAN_OPTIONS,
+  type KelasResponse,
+  type ProfilSiswaResponse,
+} from '../../types/api';
 import { StatusBadge } from '../../components/StatusBadge';
 import { StudentDetailModal } from '../../components/StudentDetailModal';
 
@@ -29,6 +33,8 @@ export function AdminKelasPage() {
 
   const [daftarKelas, setDaftarKelas] = useState<KelasResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedJurusanFilter, setSelectedJurusanFilter] =
+    useState<string>('ALL');
 
   // Global search
   const [searchQuery, setSearchQuery] = useState('');
@@ -56,8 +62,28 @@ export function AdminKelasPage() {
 
   useEffect(() => {
     setSearchResults(null);
+    setSelectedJurusanFilter('ALL');
     loadKelas();
   }, [loadKelas]);
+
+  const filteredKelas = useMemo(() => {
+    if (selectedJurusanFilter === 'ALL') return daftarKelas;
+    return daftarKelas.filter(
+      (k) =>
+        k.nama_peminatan?.toUpperCase() === selectedJurusanFilter.toUpperCase()
+    );
+  }, [daftarKelas, selectedJurusanFilter]);
+
+  const countByJurusan = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const k of daftarKelas) {
+      const key = (k.nama_peminatan || '').toUpperCase();
+      if (key) counts[key] = (counts[key] || 0) + 1;
+    }
+    return counts;
+  }, [daftarKelas]);
+
+  const jumlahDitolak = selectedTahun?.jumlah_ditolak ?? 0;
 
   const handleGlobalSearch = async (e: FormEvent) => {
     e.preventDefault();
@@ -272,10 +298,21 @@ export function AdminKelasPage() {
             <AlertTriangle className="h-6 w-6" />
           </div>
           <div>
-            <h2 className="text-base font-extrabold text-rose-950">
-              Daftar Siswa Tertolak / Kuota Penuh (TA{' '}
-              {selectedTahun?.nama_tahun_ajaran || '-'})
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-extrabold text-rose-950">
+                Daftar Siswa Tertolak / Kuota Penuh (TA{' '}
+                {selectedTahun?.nama_tahun_ajaran || '-'})
+              </h2>
+              <span
+                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                  jumlahDitolak > 0
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-emerald-100 text-emerald-700'
+                }`}
+              >
+                {jumlahDitolak} Siswa
+              </span>
+            </div>
             <p className="mt-0.5 text-xs font-medium text-rose-700/80">
               Lihat siswa yang belum tertampung di jurusan pilihannya pada tahun
               ajaran ini.
@@ -287,9 +324,47 @@ export function AdminKelasPage() {
 
       {/* Class Cards Grid */}
       <div>
-        <h2 className="mb-3 text-base font-bold text-slate-800">
-          Daftar Kelas ({daftarKelas.length})
-        </h2>
+        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-base font-bold text-slate-800">
+            Daftar Kelas ({filteredKelas.length}
+            {selectedJurusanFilter !== 'ALL' ? ` dari ${daftarKelas.length}` : ''})
+          </h2>
+
+          {daftarKelas.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedJurusanFilter('ALL')}
+                className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                  selectedJurusanFilter === 'ALL'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Semua ({daftarKelas.length})
+              </button>
+              {JURUSAN_OPTIONS.map((j) => {
+                const count = countByJurusan[j.nama] ?? 0;
+                if (count === 0) return null;
+                const active = selectedJurusanFilter === j.nama;
+                return (
+                  <button
+                    key={j.id}
+                    type="button"
+                    onClick={() => setSelectedJurusanFilter(j.nama)}
+                    className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                      active
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {j.nama} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         {loading ? (
           <div className="flex items-center justify-center rounded-3xl border border-slate-200/80 bg-white py-20">
@@ -318,7 +393,7 @@ export function AdminKelasPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {daftarKelas.map((kelas) => {
+            {filteredKelas.map((kelas) => {
               const pct =
                 kelas.kuota_maksimal > 0
                   ? Math.min(
@@ -340,15 +415,22 @@ export function AdminKelasPage() {
                       <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition group-hover:bg-blue-600 group-hover:text-white">
                         <School className="h-5 w-5" />
                       </div>
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-                          isFull
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-blue-50 text-blue-700'
-                        }`}
-                      >
-                        {pct}% Terisi
-                      </span>
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        {kelas.nama_peminatan && (
+                          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
+                            {kelas.nama_peminatan}
+                          </span>
+                        )}
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                            isFull
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-blue-50 text-blue-700'
+                          }`}
+                        >
+                          {pct}% Terisi
+                        </span>
+                      </div>
                     </div>
 
                     <h3 className="mt-4 text-lg font-extrabold text-slate-900">

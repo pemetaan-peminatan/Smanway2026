@@ -2,11 +2,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from 'react';
 import type { UserRole } from '../types/api';
+import { useToast } from './ToastContext';
 
 interface AuthSession {
   nisn: string;
@@ -38,6 +40,7 @@ function readStoredSession(): AuthSession | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { showToast } = useToast();
   const [session, setSession] = useState<AuthSession | null>(() =>
     readStoredSession()
   );
@@ -58,6 +61,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(KEY_TOKEN);
     setSession(null);
   }, []);
+
+  // Otomatis bersihkan sesi dan arahkan ke Login saat token JWT kedaluwarsa (HTTP 401)
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      localStorage.removeItem(KEY_NISN);
+      localStorage.removeItem(KEY_ROLE);
+      localStorage.removeItem(KEY_TOKEN);
+      setSession(null);
+      showToast(
+        'Sesi login Anda telah berakhir. Silakan masuk kembali.',
+        'info'
+      );
+    };
+    window.addEventListener('pp:unauthorized', handleUnauthorized);
+    return () => {
+      window.removeEventListener('pp:unauthorized', handleUnauthorized);
+    };
+  }, [showToast]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

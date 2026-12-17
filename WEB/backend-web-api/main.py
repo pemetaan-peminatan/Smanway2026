@@ -221,6 +221,14 @@ def _serialize_tahun_ajaran_summary(db: Session, ta: models.TahunAjaran) -> dict
         )
         .count()
     )
+    jumlah_ditolak = (
+        db.query(models.Siswa)
+        .filter(
+            models.Siswa.id_tahun_ajaran == ta.id_tahun_ajaran,
+            models.Siswa.status_validasi_nilai.contains("DITOLAK"),
+        )
+        .count()
+    )
     return {
         "id_tahun_ajaran": ta.id_tahun_ajaran,
         "nama_tahun_ajaran": ta.nama_tahun_ajaran,
@@ -230,6 +238,7 @@ def _serialize_tahun_ajaran_summary(db: Session, ta: models.TahunAjaran) -> dict
         "jumlah_sudah_isi_nilai": jumlah_sudah_isi_nilai,
         "jumlah_kelas": len(kelas_list),
         "jumlah_diterima": jumlah_diterima,
+        "jumlah_ditolak": jumlah_ditolak,
         "total_kuota": sum(k.kuota_kelas for k in kelas_list),
     }
 
@@ -633,6 +642,39 @@ def buka_kunci_nilai(
     }
 
 
+@app.put("/reset-password-siswa/{nisn}")
+def reset_password_siswa(
+    nisn: str,
+    data: schemas.ResetPasswordSiswaRequest,
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    password_clean = data.password_baru.strip()
+    if len(password_clean) < 4:
+        raise HTTPException(
+            status_code=400, detail="Password baru minimal 4 karakter."
+        )
+
+    siswa = db.query(models.Siswa).filter(models.Siswa.nisn == nisn).first()
+    if not siswa:
+        raise HTTPException(status_code=404, detail="Siswa tidak ditemukan!")
+
+    user = (
+        db.query(models.User)
+        .filter(models.User.id_user == siswa.id_user, models.User.role == "siswa")
+        .first()
+    )
+    if not user:
+        raise HTTPException(status_code=404, detail="Akun login siswa tidak ditemukan!")
+
+    user.password_hash = hash_password(password_clean)
+    db.commit()
+    return {
+        "status": "Sukses",
+        "pesan": f"Password untuk {siswa.nama_lengkap} ({siswa.nisn}) berhasil diperbarui!",
+    }
+
+
 @app.post("/setup-peminatan/")
 def setup_peminatan(
     data: schemas.InputPeminatan,
@@ -900,6 +942,9 @@ def get_daftar_kelas(
         .order_by(models.Kelas.id_kelas.asc())
         .all()
     )
+    pem_map = {
+        p.id_peminatan: p.nama_peminatan for p in db.query(models.Peminatan).all()
+    }
     hasil = []
     for k in semua_kelas:
         jumlah_siswa = (
@@ -915,6 +960,8 @@ def get_daftar_kelas(
                 "id_kelas": k.id_kelas,
                 "id_tahun_ajaran": ta.id_tahun_ajaran,
                 "nama_tahun_ajaran": ta.nama_tahun_ajaran,
+                "id_peminatan": k.id_peminatan,
+                "nama_peminatan": pem_map.get(k.id_peminatan),
                 "nama_kelas": k.nama_kelas,
                 "kuota_maksimal": k.kuota_kelas,
                 "terisi": jumlah_siswa,

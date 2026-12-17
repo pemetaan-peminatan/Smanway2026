@@ -17,6 +17,15 @@ import {
   JURUSAN_OPTIONS,
   type ProfilSiswaResponse,
 } from '../../types/api';
+import { ConfirmModal } from '../../components/ConfirmModal';
+
+interface PendingSubmission {
+  nilai_raport: number;
+  nilai_literasi: number;
+  nilai_numerasi: number;
+  id_angket_pilihan: number;
+  id_angket_pilihan_2: number;
+}
 
 export function InputAkademikPage() {
   const { session } = useAuth();
@@ -26,6 +35,9 @@ export function InputAkademikPage() {
   const [loadingInit, setLoadingInit] = useState(true);
   const [saving, setSaving] = useState(false);
   const [profil, setProfil] = useState<ProfilSiswaResponse | null>(null);
+  const [pendingSubmit, setPendingSubmit] = useState<PendingSubmission | null>(
+    null
+  );
 
   const [nilaiRaport, setNilaiRaport] = useState('');
   const [nilaiLiterasi, setNilaiLiterasi] = useState('');
@@ -106,16 +118,25 @@ export function InputAkademikPage() {
       return;
     }
 
+    setPendingSubmit({
+      nilai_raport: valRaport,
+      nilai_literasi: valLiterasi,
+      nilai_numerasi: valNumerasi,
+      id_angket_pilihan: valAngket1,
+      id_angket_pilihan_2: valAngket2,
+    });
+  };
+
+  const handleConfirmSave = async () => {
+    if (!session?.nisn || !pendingSubmit) return;
+
     setSaving(true);
     try {
       const res = await api.updateNilaiSiswa({
         nisn: session.nisn,
-        nilai_raport: valRaport,
-        nilai_literasi: valLiterasi,
-        nilai_numerasi: valNumerasi,
-        id_angket_pilihan: valAngket1,
-        id_angket_pilihan_2: valAngket2,
+        ...pendingSubmit,
       });
+      setPendingSubmit(null);
       showToast(res.pesan || 'Data akademik berhasil disimpan!', 'success');
       navigate('/siswa');
     } catch (err) {
@@ -409,6 +430,51 @@ export function InputAkademikPage() {
           </div>
         </form>
       )}
+
+      <ConfirmModal
+        open={pendingSubmit !== null}
+        title="Konfirmasi & Kunci Data Akademik?"
+        description="Periksa kembali seluruh angka dan pilihan jurusan Anda di bawah ini. Setelah disimpan, data akan otomatis terkunci dan hanya dapat dibuka kembali oleh Admin Sekolah."
+        confirmLabel="Ya, Simpan & Kunci"
+        cancelLabel="Periksa Lagi"
+        variant="warning"
+        loading={saving}
+        onConfirm={handleConfirmSave}
+        onCancel={() => setPendingSubmit(null)}
+      >
+        {pendingSubmit && (
+          <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs">
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl bg-white p-2.5 shadow-xs">
+                <p className="text-[11px] text-slate-500">Raport</p>
+                <p className="mt-0.5 text-base font-extrabold text-slate-900">
+                  {pendingSubmit.nilai_raport}
+                </p>
+              </div>
+              <div className="rounded-xl bg-white p-2.5 shadow-xs">
+                <p className="text-[11px] text-slate-500">Literasi</p>
+                <p className="mt-0.5 text-base font-extrabold text-slate-900">
+                  {pendingSubmit.nilai_literasi}
+                </p>
+              </div>
+              <div className="rounded-xl bg-white p-2.5 shadow-xs">
+                <p className="text-[11px] text-slate-500">Numerasi</p>
+                <p className="mt-0.5 text-base font-extrabold text-slate-900">
+                  {pendingSubmit.nilai_numerasi}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 font-bold text-amber-900">
+              <span>Pilihan 1 (Utama)</span>
+              <span>{getJurusanName(pendingSubmit.id_angket_pilihan)}</span>
+            </div>
+            <div className="flex items-center justify-between rounded-xl bg-blue-50 px-3 py-2 font-bold text-blue-900">
+              <span>Pilihan 2 (Alternatif)</span>
+              <span>{getJurusanName(pendingSubmit.id_angket_pilihan_2)}</span>
+            </div>
+          </div>
+        )}
+      </ConfirmModal>
     </div>
   );
 }

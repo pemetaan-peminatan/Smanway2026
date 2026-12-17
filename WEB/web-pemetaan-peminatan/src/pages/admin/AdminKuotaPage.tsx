@@ -8,6 +8,7 @@ import {
   School,
   AlertCircle,
   Archive,
+  Info,
 } from 'lucide-react';
 import { api, ApiError } from '../../services/api';
 import { useTahunAjaran } from '../../context/TahunAjaranContext';
@@ -17,6 +18,7 @@ import {
   type InputKelas,
   type KelasResponse,
 } from '../../types/api';
+import { ConfirmModal } from '../../components/ConfirmModal';
 
 interface KelasRow {
   id: number;
@@ -43,6 +45,10 @@ export function AdminKuotaPage() {
 
   const [existingKelas, setExistingKelas] = useState<KelasResponse[]>([]);
   const [loadingExisting, setLoadingExisting] = useState(true);
+  const [loadedFromExistingCount, setLoadedFromExistingCount] = useState(0);
+  const [pendingDaftarKelas, setPendingDaftarKelas] = useState<
+    InputKelas[] | null
+  >(null);
 
   const loadExisting = useCallback(async () => {
     setLoadingExisting(true);
@@ -59,6 +65,49 @@ export function AdminKuotaPage() {
   useEffect(() => {
     loadExisting();
   }, [loadExisting]);
+
+  const selectJurusanWithPrefill = (namaJurusan: string) => {
+    setJurusan(namaJurusan);
+    if (!namaJurusan) {
+      setLoadedFromExistingCount(0);
+      setRows([
+        { id: Date.now(), nama_kelas: '', kuota_kelas: '' },
+        { id: Date.now() + 1, nama_kelas: '', kuota_kelas: '' },
+      ]);
+      return;
+    }
+
+    const matched = existingKelas.filter(
+      (k) => k.nama_peminatan?.toUpperCase() === namaJurusan.toUpperCase()
+    );
+
+    if (matched.length > 0) {
+      setLoadedFromExistingCount(matched.length);
+      setRows(
+        matched.map((k, i) => ({
+          id: Date.now() + i,
+          nama_kelas: k.nama_kelas,
+          kuota_kelas: String(k.kuota_maksimal),
+        }))
+      );
+    } else {
+      setLoadedFromExistingCount(0);
+      setRows([
+        { id: Date.now(), nama_kelas: '', kuota_kelas: '' },
+        { id: Date.now() + 1, nama_kelas: '', kuota_kelas: '' },
+      ]);
+    }
+  };
+
+  const existingForSelectedJurusan = jurusan
+    ? existingKelas.filter(
+        (k) => k.nama_peminatan?.toUpperCase() === jurusan.toUpperCase()
+      )
+    : [];
+  const placedCountForSelectedJurusan = existingForSelectedJurusan.reduce(
+    (sum, k) => sum + k.terisi,
+    0
+  );
 
   const addRow = () => {
     setRows((prev) => [
@@ -85,6 +134,28 @@ export function AdminKuotaPage() {
     const val = Number.parseInt(r.kuota_kelas, 10);
     return sum + (Number.isNaN(val) || val < 0 ? 0 : val);
   }, 0);
+
+  const executeSaveKuota = async (daftarKelas: InputKelas[]) => {
+    setSaving(true);
+    try {
+      const res = await api.setupPeminatan({
+        nama_peminatan: jurusan,
+        daftar_kelas: daftarKelas,
+      });
+      setPendingDaftarKelas(null);
+      showToast(res.pesan || 'Kuota berhasil diperbarui!', 'success');
+      setLoadedFromExistingCount(daftarKelas.length);
+      await Promise.all([loadExisting(), refreshTahunList()]);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : 'Gagal menyimpan pengaturan kuota.';
+      showToast(msg, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -118,27 +189,12 @@ export function AdminKuotaPage() {
       }
     }
 
-    setSaving(true);
-    try {
-      const res = await api.setupPeminatan({
-        nama_peminatan: jurusan,
-        daftar_kelas: daftarKelas,
-      });
-      showToast(res.pesan || 'Kuota berhasil diperbarui!', 'success');
-      setRows([
-        { id: Date.now(), nama_kelas: '', kuota_kelas: '' },
-        { id: Date.now() + 1, nama_kelas: '', kuota_kelas: '' },
-      ]);
-      await Promise.all([loadExisting(), refreshTahunList()]);
-    } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? err.message
-          : 'Gagal menyimpan pengaturan kuota.';
-      showToast(msg, 'error');
-    } finally {
-      setSaving(false);
+    if (placedCountForSelectedJurusan > 0) {
+      setPendingDaftarKelas(daftarKelas);
+      return;
     }
+
+    await executeSaveKuota(daftarKelas);
   };
 
   return (
@@ -210,7 +266,7 @@ export function AdminKuotaPage() {
               <select
                 id="select-jurusan"
                 value={jurusan}
-                onChange={(e) => setJurusan(e.target.value)}
+                onChange={(e) => selectJurusanWithPrefill(e.target.value)}
                 disabled={saving}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm font-bold text-slate-900 transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:outline-none"
               >
@@ -221,6 +277,16 @@ export function AdminKuotaPage() {
                   </option>
                 ))}
               </select>
+              {jurusan && loadedFromExistingCount > 0 && (
+                <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-2.5 text-xs font-medium text-blue-800">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+                  <span>
+                    Memuat <strong>{loadedFromExistingCount} kelas</strong> yang
+                    sudah tersimpan untuk <strong>{jurusan}</strong>. Anda dapat
+                    mengubah kuota, menambah, atau menghapus baris kelas di bawah.
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Dynamic Class Rows */}
@@ -347,6 +413,9 @@ export function AdminKuotaPage() {
               </h2>
               <p className="text-xs text-slate-500">
                 {existingKelas.length} kelas tersimpan
+                {!isViewingArchive && existingKelas.length > 0
+                  ? ' • Klik untuk edit'
+                  : ''}
               </p>
             </div>
           </div>
@@ -377,16 +446,36 @@ export function AdminKuotaPage() {
                         Math.round((k.terisi / k.kuota_maksimal) * 100)
                       )
                     : 0;
+                const isSelectedMajor =
+                  Boolean(jurusan) &&
+                  k.nama_peminatan?.toUpperCase() === jurusan.toUpperCase();
                 return (
-                  <div
+                  <button
                     key={k.id_kelas}
-                    className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5"
+                    type="button"
+                    disabled={isViewingArchive || !k.nama_peminatan}
+                    onClick={() =>
+                      k.nama_peminatan &&
+                      selectJurusanWithPrefill(k.nama_peminatan)
+                    }
+                    className={`w-full rounded-2xl border p-3.5 text-left transition ${
+                      isSelectedMajor
+                        ? 'border-blue-400 bg-blue-50/70 ring-2 ring-blue-500/15'
+                        : 'border-slate-100 bg-slate-50/70 hover:border-blue-200 hover:bg-blue-50/30'
+                    } disabled:cursor-default disabled:hover:border-slate-100 disabled:hover:bg-slate-50/70`}
                   >
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-bold text-slate-900">
-                        {k.nama_kelas}
-                      </span>
-                      <span className="text-xs font-bold text-slate-600">
+                    <div className="flex items-center justify-between gap-2 text-sm">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-bold text-slate-900">
+                          {k.nama_kelas}
+                        </span>
+                        {k.nama_peminatan && (
+                          <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-600 ring-1 ring-slate-200">
+                            {k.nama_peminatan}
+                          </span>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-xs font-bold text-slate-600">
                         {k.terisi} / {k.kuota_maksimal}
                       </span>
                     </div>
@@ -396,13 +485,29 @@ export function AdminKuotaPage() {
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
           )}
         </aside>
       </div>
+
+      <ConfirmModal
+        open={pendingDaftarKelas !== null}
+        title={`Perbarui Kelas Jurusan ${jurusan}?`}
+        description={`Saat ini terdapat ${placedCountForSelectedJurusan} siswa yang sudah ditempatkan di kelas jurusan ${jurusan}. Mengubah daftar kelas akan mengosongkan penempatan kelas jurusan ini sementara hingga Anda menjalankan ulang Penjurusan Global di Dashboard.`}
+        confirmLabel="Ya, Perbarui Kuota"
+        cancelLabel="Batal"
+        variant="warning"
+        loading={saving}
+        onConfirm={() => {
+          if (pendingDaftarKelas) {
+            void executeSaveKuota(pendingDaftarKelas);
+          }
+        }}
+        onCancel={() => setPendingDaftarKelas(null)}
+      />
     </div>
   );
 }

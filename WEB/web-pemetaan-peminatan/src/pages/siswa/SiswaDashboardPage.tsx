@@ -45,11 +45,12 @@ export function SiswaDashboardPage() {
     loadProfil();
   }, [loadProfil]);
 
-  const isAkademikTerkunci =
-    (profil?.nilai_raport !== null &&
-      profil?.nilai_raport !== undefined &&
-      profil.nilai_raport > 0) ||
-    profil?.is_tahun_aktif === false;
+  const isNilaiTerisi =
+    profil?.nilai_raport !== null &&
+    profil?.nilai_raport !== undefined &&
+    profil.nilai_raport > 0;
+
+  const isAkademikTerkunci = isNilaiTerisi || profil?.is_tahun_aktif === false;
 
   const isArsipTahun = profil?.is_tahun_aktif === false;
 
@@ -63,11 +64,41 @@ export function SiswaDashboardPage() {
 
   const statusText = profil?.status_validasi_nilai || 'Data Belum Lengkap';
   const statusUpper = statusText.toUpperCase();
-  const statusBannerStyle = statusUpper.includes('DITERIMA')
+  const isDiterima = statusUpper.includes('DITERIMA');
+  const isDitolak = statusUpper.includes('DITOLAK') || statusUpper.includes('TIDAK');
+  const statusBannerStyle = isDiterima
     ? 'from-emerald-600 to-teal-600 shadow-emerald-600/20'
-    : statusUpper.includes('DITOLAK') || statusUpper.includes('TIDAK')
+    : isDitolak
       ? 'from-rose-600 to-red-600 shadow-rose-600/20'
       : 'from-blue-600 to-indigo-700 shadow-blue-600/20';
+
+  const progressSteps = [
+    {
+      step: 1,
+      title: 'Lengkapi Biodata',
+      done: isBiodataLengkap,
+      subtitle: isBiodataLengkap ? 'Biodata lengkap' : 'Belum lengkap',
+    },
+    {
+      step: 2,
+      title: 'Nilai & Pilihan 1–2',
+      done: isNilaiTerisi,
+      subtitle: isNilaiTerisi ? 'Terkirim & terkunci' : 'Belum diisi',
+    },
+    {
+      step: 3,
+      title: 'Hasil Penempatan',
+      done: isDiterima,
+      warning: isDitolak,
+      subtitle: isDiterima
+        ? 'Sudah ditempatkan'
+        : isDitolak
+          ? 'Kuota penuh'
+          : isNilaiTerisi
+            ? 'Menunggu hasil SPK'
+            : 'Belum diproses',
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -120,6 +151,76 @@ export function SiswaDashboardPage() {
           </button>
         </div>
       </div>
+
+      {/* 3-Step Student Progress Tracker */}
+      {!loading && (
+        <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
+          <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="text-sm font-extrabold tracking-wide text-slate-800 uppercase">
+              Tahapan Pemetaan Peminatan Anda
+            </h2>
+            <span className="text-xs font-semibold text-slate-500">
+              {isDiterima
+                ? 'Semua tahap selesai'
+                : isDitolak
+                  ? 'Silakan hubungi Guru BK / Admin untuk arahan lanjutan'
+                  : !isBiodataLengkap
+                    ? 'Langkah berikutnya: Lengkapi Data Pribadi'
+                    : !isNilaiTerisi
+                      ? 'Langkah berikutnya: Isi Nilai & Pilihan 1–2'
+                      : 'Data lengkap — menunggu proses pemetaan dari sekolah'}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {progressSteps.map((item) => (
+              <div
+                key={item.step}
+                className={`flex items-center gap-3 rounded-2xl border p-3.5 ${
+                  item.done
+                    ? 'border-emerald-200 bg-emerald-50/60'
+                    : item.warning
+                      ? 'border-rose-200 bg-rose-50/60'
+                      : 'border-slate-200/80 bg-slate-50/70'
+                }`}
+              >
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold ${
+                    item.done
+                      ? 'bg-emerald-600 text-white'
+                      : item.warning
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-white text-slate-500 ring-1 ring-slate-200'
+                  }`}
+                >
+                  {item.done ? (
+                    <CheckCircle2 className="h-5 w-5" />
+                  ) : item.warning ? (
+                    <AlertCircle className="h-5 w-5" />
+                  ) : (
+                    item.step
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-slate-900">
+                    {item.title}
+                  </p>
+                  <p
+                    className={`truncate text-xs font-semibold ${
+                      item.done
+                        ? 'text-emerald-700'
+                        : item.warning
+                          ? 'text-rose-700'
+                          : 'text-slate-500'
+                    }`}
+                  >
+                    {item.subtitle}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Archive Notice for Past Cohort Students */}
       {isArsipTahun && (

@@ -63,6 +63,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     }
 
     if (!res.ok) {
+      if (res.status === 401 && path !== '/login/' && token) {
+        window.dispatchEvent(new CustomEvent('pp:unauthorized'));
+      }
       let msg = `Permintaan gagal (HTTP ${res.status})`;
       if (data && typeof data === 'object') {
         const obj = data as Record<string, unknown>;
@@ -200,6 +203,19 @@ export const api = {
       `/buka-kunci-nilai/${encodeURIComponent(nisn)}`,
       {
         method: 'PUT',
+      }
+    );
+  },
+
+  resetPasswordSiswa(
+    nisn: string,
+    passwordBaru: string
+  ): Promise<DefaultResponse> {
+    return request<DefaultResponse>(
+      `/reset-password-siswa/${encodeURIComponent(nisn)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ password_baru: passwordBaru }),
       }
     );
   },

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Eye,
   EyeOff,
@@ -8,13 +8,23 @@ import {
   Lock,
   Loader2,
   CalendarRange,
+  HelpCircle,
+  CheckCircle2,
 } from 'lucide-react';
 import { api, ApiError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
+interface LoginLocationState {
+  nisn?: string;
+}
+
 export function LoginPage() {
-  const [nisn, setNisn] = useState('');
+  const location = useLocation();
+  const initialNisn =
+    (location.state as LoginLocationState | null)?.nisn ?? '';
+
+  const [nisn, setNisn] = useState(initialNisn);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -175,14 +185,43 @@ export function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-600">
-            Siswa baru belum punya akun?{' '}
-            <Link
-              to="/register"
-              className="font-bold text-blue-600 transition hover:text-blue-700 hover:underline"
-            >
-              Daftar sekarang
-            </Link>
+          <div className="mt-6 space-y-3 border-t border-slate-100 pt-5 text-center">
+            <p className="text-sm text-slate-600">
+              Siswa baru belum punya akun?{' '}
+              <Link
+                to="/register"
+                className="font-bold text-blue-600 transition hover:text-blue-700 hover:underline"
+              >
+                Daftar sekarang
+              </Link>
+            </p>
+            <div className="flex items-start gap-2 rounded-2xl bg-slate-50 px-3.5 py-2.5 text-left text-xs text-slate-600">
+              <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+              <p className="leading-relaxed">
+                <strong>Lupa password?</strong> Hubungi Admin Sekolah / Guru BK
+                SMAN 1 Wanayasa dengan menyebutkan NISN untuk mereset kata sandi
+                akun Anda.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Quick 3-Step Flow for Students */}
+        <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 px-5 py-4 text-blue-100 backdrop-blur-xs">
+          <p className="mb-2.5 text-[11px] font-bold tracking-wider text-blue-200 uppercase">
+            Alur Singkat Pemetaan Siswa
+          </p>
+          <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
+            {[
+              '1. Daftar & Masuk dengan NISN',
+              '2. Isi Biodata, Nilai & Pilihan 1–2',
+              '3. Pantau Hasil Kelas di Beranda',
+            ].map((step) => (
+              <div key={step} className="flex items-start gap-1.5">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <span className="leading-snug text-blue-100/90">{step}</span>
+              </div>
+            ))}
           </div>
         </div>
       </div>
