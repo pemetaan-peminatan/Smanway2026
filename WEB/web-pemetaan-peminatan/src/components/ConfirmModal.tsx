@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 
 interface ConfirmModalProps {
@@ -8,6 +8,7 @@ interface ConfirmModalProps {
   children?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
+  confirmTextRequired?: string;
   variant?: 'danger' | 'warning' | 'primary';
   loading?: boolean;
   onConfirm: () => void;
@@ -21,11 +22,20 @@ export function ConfirmModal({
   children,
   confirmLabel = 'Ya, Lanjutkan',
   cancelLabel = 'Batal',
+  confirmTextRequired,
   variant = 'danger',
   loading = false,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  const [typedConfirm, setTypedConfirm] = useState('');
+
+  useEffect(() => {
+    if (!open) {
+      setTypedConfirm('');
+    }
+  }, [open]);
+
   useEffect(() => {
     if (!open || loading) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -36,6 +46,12 @@ export function ConfirmModal({
   }, [open, loading, onCancel]);
 
   if (!open) return null;
+
+  const isConfirmDisabled =
+    loading ||
+    (Boolean(confirmTextRequired) &&
+      typedConfirm.trim().toUpperCase() !==
+        (confirmTextRequired || '').trim().toUpperCase());
 
   const confirmStyle =
     variant === 'danger'
@@ -85,6 +101,28 @@ export function ConfirmModal({
 
         {children && <div className="mt-4">{children}</div>}
 
+        {confirmTextRequired && (
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
+            <label
+              htmlFor="confirm-required-input"
+              className="block text-xs font-semibold text-rose-900"
+            >
+              Ketik <strong className="font-extrabold">{confirmTextRequired}</strong>{' '}
+              untuk mengonfirmasi tindakan ini:
+            </label>
+            <input
+              id="confirm-required-input"
+              type="text"
+              value={typedConfirm}
+              onChange={(e) => setTypedConfirm(e.target.value)}
+              disabled={loading}
+              placeholder={confirmTextRequired}
+              autoComplete="off"
+              className="mt-2 w-full rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 focus:outline-none"
+            />
+          </div>
+        )}
+
         <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
           <button
             type="button"
@@ -97,8 +135,8 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onConfirm}
-            disabled={loading}
-            className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 ${confirmStyle}`}
+            disabled={isConfirmDisabled}
+            className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${confirmStyle}`}
           >
             {loading ? 'Memproses...' : confirmLabel}
           </button>

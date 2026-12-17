@@ -429,6 +429,123 @@ def aktifkan_tahun_ajaran(
     }
 
 
+def _delete_siswa_users_by_ids(db: Session, user_ids: List[int]) -> int:
+    """Hapus akun login siswa (role == 'siswa') secara batch agar aman untuk data besar."""
+    if not user_ids:
+        return 0
+    total_deleted = 0
+    for i in range(0, len(user_ids), 500):
+        chunk = user_ids[i : i + 500]
+        total_deleted += (
+            db.query(models.User)
+            .filter(models.User.id_user.in_(chunk), models.User.role == "siswa")
+            .delete(synchronize_session=False)
+        )
+    return total_deleted
+
+
+@app.post("/tahun-ajaran/{id_tahun_ajaran}/reset")
+def reset_tahun_ajaran(
+    id_tahun_ajaran: int,
+    data: schemas.ResetTahunAjaranRequest,
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    target = (
+        db.query(models.TahunAjaran)
+        .filter(models.TahunAjaran.id_tahun_ajaran == id_tahun_ajaran)
+        .first()
+    )
+    if not target:
+        raise HTTPException(
+            status_code=404, detail="Tahun ajaran tidak ditemukan."
+        )
+
+    siswa_rows = (
+        db.query(models.Siswa.id_user)
+        .filter(models.Siswa.id_tahun_ajaran == target.id_tahun_ajaran)
+        .all()
+    )
+    user_ids = [row[0] for row in siswa_rows]
+
+    jumlah_siswa_dihapus = (
+        db.query(models.Siswa)
+        .filter(models.Siswa.id_tahun_ajaran == target.id_tahun_ajaran)
+        .delete(synchronize_session=False)
+    )
+    jumlah_akun_dihapus = _delete_siswa_users_by_ids(db, user_ids)
+
+    jumlah_kelas_dihapus = 0
+    if data.hapus_kelas:
+        jumlah_kelas_dihapus = (
+            db.query(models.Kelas)
+            .filter(models.Kelas.id_tahun_ajaran == target.id_tahun_ajaran)
+            .delete(synchronize_session=False)
+        )
+        if target.is_active:
+            db.query(models.Peminatan).update(
+                {"kapasitas_total": 0}, synchronize_session=False
+            )
+
+    db.commit()
+    db.refresh(target)
+
+    detail_kelas = (
+        f" dan {jumlah_kelas_dihapus} kelas"
+        if data.hapus_kelas
+        else " (struktur kelas & kuota tetap dipertahankan)"
+    )
+    return {
+        "status": "Sukses",
+        "pesan": f"Tahun ajaran {target.nama_tahun_ajaran} berhasil direset: {jumlah_siswa_dihapus} data & akun siswa{detail_kelas} telah dibersihkan.",
+        "jumlah_siswa_dihapus": jumlah_siswa_dihapus,
+        "jumlah_akun_dihapus": jumlah_akun_dihapus,
+        "jumlah_kelas_dihapus": jumlah_kelas_dihapus,
+        "tahun_ajaran": _serialize_tahun_ajaran_summary(db, target),
+    }
+
+
+@app.delete("/tahun-ajaran/{id_tahun_ajaran}")
+def hapus_tahun_ajaran(
+    id_tahun_ajaran: int,
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    target = (
+        db.query(models.TahunAjaran)
+        .filter(models.TahunAjaran.id_tahun_ajaran == id_tahun_ajaran)
+        .first()
+    )
+    if not target:
+        raise HTTPException(
+            status_code=404, detail="Tahun ajaran tidak ditemukan."
+        )
+    if target.is_active:
+        raise HTTPException(
+            status_code=400,
+            detail="Tahun ajaran yang sedang aktif tidak dapat dihapus. Gunakan fitur Reset Tahun Ajaran atau aktifkan tahun ajaran lain terlebih dahulu.",
+        )
+
+    nama_ta = target.nama_tahun_ajaran
+    siswa_rows = (
+        db.query(models.Siswa.id_user)
+        .filter(models.Siswa.id_tahun_ajaran == target.id_tahun_ajaran)
+        .all()
+    )
+    user_ids = [row[0] for row in siswa_rows]
+    jumlah_siswa = len(user_ids)
+
+    db.delete(target)
+    db.flush()
+    _delete_siswa_users_by_ids(db, user_ids)
+    db.commit()
+
+    return {
+        "status": "Sukses",
+        "pesan": f"Arsip Tahun Ajaran {nama_ta} beserta {jumlah_siswa} data & akun siswa berhasil dihapus permanen.",
+    }
+
+
 # ==========================================
 # AUTENTIKASI
 # ==========================================
@@ -696,6 +813,41 @@ def reset_password_siswa(
     return {
         "status": "Sukses",
         "pesan": f"Password untuk {siswa.nama_lengkap} ({siswa.nisn}) berhasil diperbarui!",
+    }
+
+
+@app.delete("/hapus-siswa/{nisn}")
+def hapus_siswa(
+    nisn: str,
+    _admin: models.User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    siswa = db.query(models.Siswa).filter(models.Siswa.nisn == nisn).first()
+    if not siswa:
+        raise HTTPException(status_code=404, detail="Siswa tidak ditemukan!")
+
+    user = (
+        db.query(models.User)
+        .filter(models.User.id_user == siswa.id_user)
+        .first()
+    )
+    if user and user.role == "admin":
+        raise HTTPException(
+            status_code=400, detail="Akun Administrator tidak dapat dihapus."
+        )
+
+    nama_siswa = siswa.nama_lengkap
+    nisn_siswa = siswa.nisn
+
+    db.delete(siswa)
+    db.flush()
+    if user:
+        db.delete(user)
+    db.commit()
+
+    return {
+        "status": "Sukses",
+        "pesan": f"Akun dan seluruh data siswa {nama_siswa} ({nisn_siswa}) berhasil dihapus permanen.",
     }
 
 
@@ -1094,23 +1246,34 @@ def cari_siswa_global(
     q: str = "",
     tahun_ajaran_id: Optional[int] = None,
     semua_tahun: bool = False,
+    tampilkan_semua: bool = False,
     _admin: models.User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     q_clean = q.strip()
-    if not q_clean:
+    if not q_clean and not tampilkan_semua:
         return []
 
-    query = db.query(models.Siswa).filter(
-        models.Siswa.nama_lengkap.ilike(f"%{q_clean}%")
-        | models.Siswa.nisn.contains(q_clean)
-        | models.Siswa.nis.contains(q_clean)
-    )
+    query = db.query(models.Siswa)
+    if q_clean:
+        query = query.filter(
+            models.Siswa.nama_lengkap.ilike(f"%{q_clean}%")
+            | models.Siswa.nisn.contains(q_clean)
+            | models.Siswa.nis.contains(q_clean)
+        )
     if not semua_tahun:
         ta = _resolve_tahun_ajaran(db, tahun_ajaran_id)
         query = query.filter(models.Siswa.id_tahun_ajaran == ta.id_tahun_ajaran)
 
-    hasil = query.order_by(models.Siswa.id_tahun_ajaran.desc()).limit(30).all()
+    limit_val = 500 if tampilkan_semua and not q_clean else 50
+    hasil = (
+        query.order_by(
+            models.Siswa.id_tahun_ajaran.desc(),
+            models.Siswa.nama_lengkap.asc(),
+        )
+        .limit(limit_val)
+        .all()
+    )
     return [_serialize_siswa(s) for s in hasil]
 
 

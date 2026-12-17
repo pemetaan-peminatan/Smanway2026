@@ -53,6 +53,17 @@ export interface TahunAjaranActionResponse extends DefaultResponse {
   tahun_ajaran: TahunAjaranSummary;
 }
 
+export interface ResetTahunAjaranRequest {
+  hapus_kelas: boolean;
+}
+
+export interface ResetTahunAjaranResponse extends DefaultResponse {
+  jumlah_siswa_dihapus: number;
+  jumlah_akun_dihapus: number;
+  jumlah_kelas_dihapus: number;
+  tahun_ajaran: TahunAjaranSummary;
+}
+
 export interface LoginRequest {
   nisn: string;
   password: string;

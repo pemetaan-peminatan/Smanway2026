@@ -60,3 +60,7 @@ class BuatTahunAjaranRequest(BaseModel):
 
 class ResetPasswordSiswaRequest(BaseModel):
     password_baru: str = Field(..., min_length=4, max_length=128)
+
+
+class ResetTahunAjaranRequest(BaseModel):
+    hapus_kelas: bool = False

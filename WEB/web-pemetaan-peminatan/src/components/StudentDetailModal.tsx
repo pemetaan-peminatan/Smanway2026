@@ -12,6 +12,7 @@ import {
   EyeOff,
   Loader2,
   Check,
+  Trash2,
 } from 'lucide-react';
 import {
   formatJenisKelamin,
@@ -28,6 +29,7 @@ interface StudentDetailModalProps {
   student: ProfilSiswaResponse | null;
   onClose: () => void;
   onUnlock?: (nisn: string) => Promise<void>;
+  onDelete?: (nisn: string) => Promise<void>;
 }
 
 function InfoRow({
@@ -53,12 +55,16 @@ export function StudentDetailModal({
   student,
   onClose,
   onUnlock,
+  onDelete,
 }: StudentDetailModalProps) {
   const { session } = useAuth();
   const { showToast } = useToast();
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
+
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const [resetPanelOpen, setResetPanelOpen] = useState(false);
   const [newPassword, setNewPassword] = useState('');
@@ -69,21 +75,39 @@ export function StudentDetailModal({
     setResetPanelOpen(false);
     setNewPassword('');
     setShowNewPassword(false);
+    setDeleteConfirmOpen(false);
   }, [student?.nisn]);
 
   useEffect(() => {
-    if (!student || confirmOpen || unlocking || resettingPassword) return;
+    if (
+      !student ||
+      confirmOpen ||
+      deleteConfirmOpen ||
+      unlocking ||
+      deleting ||
+      resettingPassword
+    )
+      return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [student, confirmOpen, unlocking, resettingPassword, onClose]);
+  }, [
+    student,
+    confirmOpen,
+    deleteConfirmOpen,
+    unlocking,
+    deleting,
+    resettingPassword,
+    onClose,
+  ]);
 
   if (!student) return null;
 
   const isAdmin = session?.role === 'admin';
   const canUnlock = Boolean(onUnlock) && student.is_tahun_aktif !== false;
+  const canDelete = isAdmin && Boolean(onDelete);
 
   const handleConfirmUnlock = async () => {
     if (!onUnlock) return;
@@ -94,6 +118,18 @@ export function StudentDetailModal({
       onClose();
     } finally {
       setUnlocking(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!onDelete) return;
+    setDeleting(true);
+    try {
+      await onDelete(student.nisn);
+      setDeleteConfirmOpen(false);
+      onClose();
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -128,7 +164,7 @@ export function StudentDetailModal({
     <>
       <div
         className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
-        onClick={() => !unlocking && !resettingPassword && onClose()}
+        onClick={() => !unlocking && !deleting && !resettingPassword && onClose()}
       >
         <div
           className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
@@ -411,6 +447,16 @@ export function StudentDetailModal({
                   <span>Reset Password</span>
                 </button>
               )}
+              {canDelete && (
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirmOpen(true)}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 sm:text-sm"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Hapus Siswa</span>
+                </button>
+              )}
               {!canUnlock && student.is_tahun_aktif === false && (
                 <span className="text-xs font-medium text-slate-400">
                   Nilai arsip bersifat hanya baca
@@ -438,6 +484,18 @@ export function StudentDetailModal({
         loading={unlocking}
         onConfirm={handleConfirmUnlock}
         onCancel={() => setConfirmOpen(false)}
+      />
+
+      <ConfirmModal
+        open={deleteConfirmOpen}
+        title="Hapus Akun & Data Siswa Permanen?"
+        description={`Akun login beserta seluruh biodata, nilai akademik, dan penempatan kelas milik ${student.nama_lengkap} (NISN: ${student.nisn}) akan dihapus secara permanen dan tidak dapat dikembalikan.`}
+        confirmLabel="Ya, Hapus Permanen"
+        cancelLabel="Batal"
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteConfirmOpen(false)}
       />
     </>
   );

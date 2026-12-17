@@ -9,6 +9,8 @@ import type {
   ProfilSiswaResponse,
   RegisterRequest,
   RegisterResponse,
+  ResetTahunAjaranRequest,
+  ResetTahunAjaranResponse,
   SetupPeminatanRequest,
   TahunAjaranActionResponse,
   TahunAjaranAktif,
@@ -130,6 +132,25 @@ export const api = {
     );
   },
 
+  resetTahunAjaran(
+    idTahunAjaran: number,
+    payload: ResetTahunAjaranRequest
+  ): Promise<ResetTahunAjaranResponse> {
+    return request<ResetTahunAjaranResponse>(
+      `/tahun-ajaran/${idTahunAjaran}/reset`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  hapusTahunAjaran(idTahunAjaran: number): Promise<DefaultResponse> {
+    return request<DefaultResponse>(`/tahun-ajaran/${idTahunAjaran}`, {
+      method: 'DELETE',
+    });
+  },
+
   // Auth
   registerSiswa(payload: RegisterRequest): Promise<RegisterResponse> {
     return request<RegisterResponse>('/register/', {
@@ -220,11 +241,27 @@ export const api = {
     );
   },
 
+  hapusSiswa(nisn: string): Promise<DefaultResponse> {
+    return request<DefaultResponse>(
+      `/hapus-siswa/${encodeURIComponent(nisn)}`,
+      {
+        method: 'DELETE',
+      }
+    );
+  },
+
   cariSiswaGlobal(
     query: string,
-    options?: { tahunAjaranId?: number | null; semuaTahun?: boolean }
+    options?: {
+      tahunAjaranId?: number | null;
+      semuaTahun?: boolean;
+      tampilkanSemua?: boolean;
+    }
   ): Promise<ProfilSiswaResponse[]> {
     const params = new URLSearchParams({ q: query });
+    if (options?.tampilkanSemua) {
+      params.set('tampilkan_semua', 'true');
+    }
     if (options?.semuaTahun) {
       params.set('semua_tahun', 'true');
     } else if (options?.tahunAjaranId) {

@@ -125,21 +125,23 @@ export function HelpGuideModal({ open, isAdmin, onClose }: HelpGuideModalProps) 
                 <div className="rounded-2xl border border-blue-200/80 bg-blue-50/60 p-3.5">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-blue-900">
                     <KeyRound className="h-4 w-4" />
-                    <span>Reset Password</span>
+                    <span>Reset Password & Hapus Siswa</span>
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-blue-900/80">
-                    Jika siswa lupa password, buka detail siswa lalu klik{' '}
-                    <strong>Reset Password</strong> untuk memberi sandi baru.
+                    Buka detail siswa (lewat pencarian atau <strong>Semua Akun</strong>)
+                    untuk <strong>Reset Password</strong> atau <strong>Hapus Siswa</strong>{' '}
+                    bila ada akun ganda/keliru.
                   </p>
                 </div>
                 <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-3.5">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900">
                     <FileSpreadsheet className="h-4 w-4" />
-                    <span>Arsip & Excel</span>
+                    <span>Arsip, Excel & Reset TA</span>
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-emerald-900/80">
-                    Ganti dropdown <strong>Tahun Ajaran</strong> di sidebar untuk
-                    melihat atau mengunduh Excel tahun sebelumnya.
+                    Buka menu <strong>Tahun Ajaran & Laporan</strong> untuk
+                    unduh Excel, membuat tahun ajaran baru, atau mereset data
+                    tahun ajaran.
                   </p>
                 </div>
               </section>

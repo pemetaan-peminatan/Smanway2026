@@ -152,6 +152,7 @@ Di produksi (Vercel), seluruh path di bawah ini diawali dengan `/api` (misal `PO
 | `POST` | `/register/` | Publik | Mendaftarkan akun siswa baru ke tahun ajaran aktif (`nisn`, `nama_lengkap`, `password`). |
 | `POST` | `/login/` | Publik | Login siswa (NISN) atau admin (username). Mengembalikan JWT `access_token`, `role`, dan `nisn`. |
 | `PUT` | `/reset-password-siswa/{nisn}` | **Admin** | Mereset password akun siswa (`{ "password_baru": "..." }`, min. 4 karakter). Tidak dapat mereset akun admin. |
+| `DELETE` | `/hapus-siswa/{nisn}` | **Admin** | Menghapus permanen profil `tb_siswa` beserta akun login `tb_users` (`role == "siswa"`). Tidak dapat menghapus akun admin. |
 
 ### Profil & Nilai Siswa
 | Method | Path | Akses | Deskripsi |
@@ -167,12 +168,14 @@ Di produksi (Vercel), seluruh path di bawah ini diawali dengan `/api` (misal `PO
 | `GET` | `/tahun-ajaran/` | **Admin** | Daftar seluruh tahun ajaran beserta ringkasan (`jumlah_siswa`, `jumlah_sudah_isi_nilai`, `jumlah_kelas`, `jumlah_diterima`, `jumlah_ditolak`, `total_kuota`). |
 | `POST` | `/tahun-ajaran/` | **Admin** | Membuat & mengaktifkan tahun ajaran baru (`nama_tahun_ajaran`, `salin_struktur_kelas`). Tahun lama otomatis menjadi arsip. |
 | `PUT` | `/tahun-ajaran/{id_tahun_ajaran}/aktifkan` | **Admin** | Mengaktifkan kembali tahun ajaran tertentu. |
+| `POST` | `/tahun-ajaran/{id_tahun_ajaran}/reset` | **Admin** | Menghapus seluruh data & akun siswa pada tahun ajaran tertentu (`{ "hapus_kelas": false|true }`). Tidak memengaruhi akun Admin maupun tahun ajaran lain. |
+| `DELETE` | `/tahun-ajaran/{id_tahun_ajaran}` | **Admin** | Menghapus permanen arsip tahun ajaran non-aktif beserta seluruh siswa, akun siswa, dan kelas di dalamnya (ditolak jika tahun masih aktif). |
 | `POST` | `/setup-peminatan/` | **Admin** | Menyimpan/memperbarui daftar kelas dan kuota untuk satu peminatan pada tahun ajaran aktif (`nama_peminatan`, `daftar_kelas[]`). |
 | `POST` | `/eksekusi-penjurusan-global/` | **Admin** | Menjalankan algoritma SPK SAW + filter 2 tahap untuk seluruh siswa tahun ajaran aktif yang telah mengisi nilai. |
 | `GET` | `/daftar-kelas/` | **Admin** | Daftar kelas beserta `id_peminatan`, `nama_peminatan`, `kuota_maksimal`, dan `terisi`. Mendukung query `?tahun_ajaran_id=`. |
 | `GET` | `/kelas/{id_kelas}/siswa` | **Admin** | Daftar siswa yang ditempatkan di kelas tertentu beserta jalur (`Pilihan 1` / `Pilihan 2`) dan skor SPK. |
 | `GET` | `/siswa-ditolak/` | **Admin** | Daftar siswa berstatus ditolak/kuota penuh. Mendukung query `?tahun_ajaran_id=`. |
-| `GET` | `/cari-siswa/` | **Admin** | Pencarian siswa berdasarkan nama atau NISN (`?q=...&tahun_ajaran_id=...&semua_tahun=true|false`). |
+| `GET` | `/cari-siswa/` | **Admin** | Pencarian siswa berdasarkan nama, NISN, atau NIS (`?q=...&tahun_ajaran_id=...&semua_tahun=true|false&tampilkan_semua=true|false`). |
 | `GET` | `/export-laporan/` | **Admin** | Mengunduh file Microsoft Excel `.xlsx` multi-sheet (*Data Mentah*, *Data Setelah Diolah*, *Jurusan ...* [NIS, NISN, Nama Siswa, Jenis Kelamin (L/P), Nilai Raport, Literasi, Numerasi, Kelas], *Kelas ...* [NIS, NISN, Nama Siswa, Jenis Kelamin (L/P)], dan *Daftar Akun Siswa*). Mendukung query `?tahun_ajaran_id=`. |
 
 ---

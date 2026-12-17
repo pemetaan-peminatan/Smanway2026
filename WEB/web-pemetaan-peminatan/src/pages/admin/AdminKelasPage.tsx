@@ -39,6 +39,7 @@ export function AdminKelasPage() {
   // Global search
   const [searchQuery, setSearchQuery] = useState('');
   const [cariSemuaTahun, setCariSemuaTahun] = useState(false);
+  const [showingAllAccounts, setShowingAllAccounts] = useState(false);
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<
     ProfilSiswaResponse[] | null
@@ -90,10 +91,12 @@ export function AdminKelasPage() {
     const q = searchQuery.trim();
     if (!q) {
       setSearchResults(null);
+      setShowingAllAccounts(false);
       return;
     }
 
     setSearching(true);
+    setShowingAllAccounts(false);
     try {
       const results = await api.cariSiswaGlobal(q, {
         tahunAjaranId: selectedTahunId,
@@ -112,6 +115,46 @@ export function AdminKelasPage() {
     }
   };
 
+  const handleLoadAllAccounts = async () => {
+    setSearching(true);
+    setShowingAllAccounts(true);
+    try {
+      const results = await api.cariSiswaGlobal(searchQuery.trim(), {
+        tahunAjaranId: selectedTahunId,
+        semuaTahun: cariSemuaTahun,
+        tampilkanSemua: true,
+      });
+      setSearchResults(results);
+      if (results.length === 0) {
+        showToast('Belum ada akun siswa terdaftar pada tahun ajaran ini.', 'info');
+      }
+    } catch (err) {
+      const msg =
+        err instanceof ApiError ? err.message : 'Gagal memuat daftar akun siswa.';
+      showToast(msg, 'error');
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const refreshSearchResultsIfOpen = async () => {
+    if (searchResults === null) return;
+    if (showingAllAccounts) {
+      const refreshed = await api.cariSiswaGlobal(searchQuery.trim(), {
+        tahunAjaranId: selectedTahunId,
+        semuaTahun: cariSemuaTahun,
+        tampilkanSemua: true,
+      });
+      setSearchResults(refreshed);
+    } else if (searchQuery.trim()) {
+      const refreshed = await api.cariSiswaGlobal(searchQuery.trim(), {
+        tahunAjaranId: selectedTahunId,
+        semuaTahun: cariSemuaTahun,
+      });
+      setSearchResults(refreshed);
+    }
+  };
+
   const handleUnlockSiswa = async (nisn: string) => {
     try {
       const res = await api.bukaKunciNilai(nisn);
@@ -120,16 +163,26 @@ export function AdminKelasPage() {
         'success'
       );
       await Promise.all([loadKelas(), refreshTahunList()]);
-      if (searchQuery.trim()) {
-        const refreshed = await api.cariSiswaGlobal(searchQuery.trim(), {
-          tahunAjaranId: selectedTahunId,
-          semuaTahun: cariSemuaTahun,
-        });
-        setSearchResults(refreshed);
-      }
+      await refreshSearchResultsIfOpen();
     } catch (err) {
       const msg =
         err instanceof ApiError ? err.message : 'Gagal membuka kunci data.';
+      showToast(msg, 'error');
+    }
+  };
+
+  const handleDeleteSiswa = async (nisn: string) => {
+    try {
+      const res = await api.hapusSiswa(nisn);
+      showToast(
+        res.pesan || 'Akun dan data siswa berhasil dihapus permanen.',
+        'success'
+      );
+      await Promise.all([loadKelas(), refreshTahunList()]);
+      await refreshSearchResultsIfOpen();
+    } catch (err) {
+      const msg =
+        err instanceof ApiError ? err.message : 'Gagal menghapus akun siswa.';
       showToast(msg, 'error');
     }
   };
@@ -197,23 +250,38 @@ export function AdminKelasPage() {
                 </button>
               )}
             </div>
-            <button
-              type="submit"
-              disabled={searching}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60"
-            >
-              {searching ? (
-                <>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={searching}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60 sm:flex-none"
+              >
+                {searching && !showingAllAccounts ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Mencari...</span>
+                  </>
+                ) : (
+                  <>
+                    <Search className="h-4 w-4" />
+                    <span>Cari Siswa</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={searching}
+                onClick={handleLoadAllAccounts}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-60"
+              >
+                {searching && showingAllAccounts ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Mencari...</span>
-                </>
-              ) : (
-                <>
-                  <Search className="h-4 w-4" />
-                  <span>Cari Siswa</span>
-                </>
-              )}
-            </button>
+                ) : (
+                  <Users className="h-4 w-4" />
+                )}
+                <span>Semua Akun</span>
+              </button>
+            </div>
           </div>
 
           <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600">
@@ -235,11 +303,16 @@ export function AdminKelasPage() {
           <div className="mt-4 border-t border-slate-100 pt-4">
             <div className="mb-3 flex items-center justify-between">
               <p className="text-xs font-bold tracking-wider text-slate-500 uppercase">
-                Hasil Pencarian ({searchResults.length})
+                {showingAllAccounts
+                  ? `Semua Akun Siswa Terdaftar (${searchResults.length})`
+                  : `Hasil Pencarian (${searchResults.length})`}
               </p>
               <button
                 type="button"
-                onClick={() => setSearchResults(null)}
+                onClick={() => {
+                  setSearchResults(null);
+                  setShowingAllAccounts(false);
+                }}
                 className="text-xs font-semibold text-slate-400 hover:text-slate-700"
               >
                 Tutup hasil
@@ -248,11 +321,12 @@ export function AdminKelasPage() {
 
             {searchResults.length === 0 ? (
               <p className="py-4 text-center text-sm text-slate-500">
-                Tidak ada siswa yang cocok dengan kata kunci &ldquo;{searchQuery}
-                &rdquo;.
+                {showingAllAccounts
+                  ? 'Belum ada akun siswa terdaftar pada tahun ajaran ini.'
+                  : `Tidak ada siswa yang cocok dengan kata kunci "${searchQuery}".`}
               </p>
             ) : (
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="grid max-h-[420px] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
                 {searchResults.map((siswa) => (
                   <button
                     key={siswa.nisn}
@@ -470,6 +544,7 @@ export function AdminKelasPage() {
         student={selectedStudent}
         onClose={() => setSelectedStudent(null)}
         onUnlock={handleUnlockSiswa}
+        onDelete={handleDeleteSiswa}
       />
     </div>
   );

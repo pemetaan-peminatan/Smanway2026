@@ -119,6 +119,21 @@ export function AdminDetailKelasPage() {
     }
   };
 
+  const handleDeleteSiswa = async (nisn: string) => {
+    try {
+      const res = await api.hapusSiswa(nisn);
+      showToast(
+        res.pesan || 'Akun dan data siswa berhasil dihapus permanen.',
+        'success'
+      );
+      await Promise.all([loadDetail(), refreshTahunList()]);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError ? err.message : 'Gagal menghapus akun siswa.';
+      showToast(msg, 'error');
+    }
+  };
+
   const handleToggleSort = () => {
     setSortByName((prev) => {
       const next = !prev;
@@ -318,6 +333,7 @@ export function AdminDetailKelasPage() {
         student={selectedStudent}
         onClose={() => setSelectedStudent(null)}
         onUnlock={handleUnlockSiswa}
+        onDelete={handleDeleteSiswa}
       />
     </div>
   );

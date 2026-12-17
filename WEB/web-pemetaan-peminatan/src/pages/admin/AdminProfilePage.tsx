@@ -13,6 +13,8 @@ import {
   Archive,
   Sparkles,
   Check,
+  RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import { api, ApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -55,6 +57,16 @@ export function AdminProfilePage() {
   const [activateTarget, setActivateTarget] =
     useState<TahunAjaranSummary | null>(null);
   const [activating, setActivating] = useState(false);
+
+  // Reset selected year state
+  const [hapusKelasSaatReset, setHapusKelasSaatReset] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resettingYear, setResettingYear] = useState(false);
+
+  // Delete archived year state
+  const [deleteYearTarget, setDeleteYearTarget] =
+    useState<TahunAjaranSummary | null>(null);
+  const [deletingYear, setDeletingYear] = useState(false);
 
   // Download state (tracks which tahun_ajaran_id is currently downloading)
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
@@ -144,6 +156,59 @@ export function AdminProfilePage() {
       showToast(msg, 'error');
     } finally {
       setActivating(false);
+    }
+  };
+
+  const handleConfirmResetYear = async () => {
+    if (!selectedTahun) return;
+    setResettingYear(true);
+    try {
+      const res = await api.resetTahunAjaran(selectedTahun.id_tahun_ajaran, {
+        hapus_kelas: hapusKelasSaatReset,
+      });
+      showToast(
+        res.pesan ||
+          `Data Tahun Ajaran ${selectedTahun.nama_tahun_ajaran} berhasil direset.`,
+        'success'
+      );
+      setResetConfirmOpen(false);
+      setHapusKelasSaatReset(false);
+      await refreshTahunList(selectedTahun.id_tahun_ajaran);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : 'Gagal mereset data tahun ajaran.';
+      showToast(msg, 'error');
+    } finally {
+      setResettingYear(false);
+    }
+  };
+
+  const handleConfirmDeleteYear = async () => {
+    if (!deleteYearTarget) return;
+    setDeletingYear(true);
+    try {
+      const res = await api.hapusTahunAjaran(deleteYearTarget.id_tahun_ajaran);
+      showToast(
+        res.pesan ||
+          `Arsip Tahun Ajaran ${deleteYearTarget.nama_tahun_ajaran} berhasil dihapus.`,
+        'success'
+      );
+      const deletedWasSelected =
+        selectedTahun?.id_tahun_ajaran === deleteYearTarget.id_tahun_ajaran;
+      setDeleteYearTarget(null);
+      await refreshTahunList(
+        deletedWasSelected ? activeTahun?.id_tahun_ajaran : undefined
+      );
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : 'Gagal menghapus arsip tahun ajaran.';
+      showToast(msg, 'error');
+    } finally {
+      setDeletingYear(false);
     }
   };
 
@@ -402,13 +467,24 @@ export function AdminProfilePage() {
                     </button>
 
                     {!ta.is_active && (
-                      <button
-                        type="button"
-                        onClick={() => setActivateTarget(ta)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-slate-800"
-                      >
-                        <span>Aktifkan</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setActivateTarget(ta)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-slate-800"
+                        >
+                          <span>Aktifkan</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteYearTarget(ta)}
+                          title={`Hapus Arsip TA ${ta.nama_tahun_ajaran}`}
+                          className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Hapus</span>
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -477,6 +553,63 @@ export function AdminProfilePage() {
         </div>
       </section>
 
+      {/* Card 4: Danger Zone — Reset Tahun Ajaran */}
+      {selectedTahun && (
+        <section className="rounded-3xl border border-rose-200/90 bg-gradient-to-br from-white via-white to-rose-50/40 p-6 shadow-xs">
+          <div className="flex items-start gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+              <RotateCcw className="h-6 w-6" />
+            </div>
+            <div className="flex-1">
+              <span className="inline-flex rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 uppercase">
+                Zona Berbahaya
+              </span>
+              <h3 className="mt-1.5 text-lg font-extrabold text-slate-900">
+                Reset Data Tahun Ajaran {selectedTahun.nama_tahun_ajaran}
+              </h3>
+              <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                Menghapus permanen seluruh{' '}
+                <strong>{selectedTahun.jumlah_siswa} akun & data siswa</strong>,
+                nilai akademik, dan penempatan kelas pada Tahun Ajaran{' '}
+                <strong>{selectedTahun.nama_tahun_ajaran}</strong> agar periode ini
+                kembali bersih seperti awal. Akun Admin dan data arsip tahun ajaran
+                lain <strong>tidak terpengaruh</strong>.
+              </p>
+
+              <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl border border-rose-200/70 bg-white px-3.5 py-3 text-xs text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={hapusKelasSaatReset}
+                  onChange={(e) => setHapusKelasSaatReset(e.target.checked)}
+                  disabled={resettingYear}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                />
+                <span>
+                  <strong className="text-slate-900">
+                    Juga hapus seluruh daftar kelas & kuota (
+                    {selectedTahun.jumlah_kelas} kelas)
+                  </strong>{' '}
+                  pada Tahun Ajaran {selectedTahun.nama_tahun_ajaran}. Kosongkan
+                  centang jika ingin mempertahankan susunan kelas yang sudah dibuat.
+                </span>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setResetConfirmOpen(true)}
+                disabled={resettingYear}
+                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-rose-600/20 transition hover:bg-rose-700 disabled:opacity-60"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>
+                  Reset Tahun Ajaran {selectedTahun.nama_tahun_ajaran}
+                </span>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Confirm Create New Year Modal */}
       <ConfirmModal
         open={confirmCreateOpen}
@@ -503,6 +636,38 @@ export function AdminProfilePage() {
         loading={activating}
         onConfirm={handleConfirmActivate}
         onCancel={() => setActivateTarget(null)}
+      />
+
+      {/* Confirm Reset Selected Year Modal */}
+      <ConfirmModal
+        open={resetConfirmOpen && selectedTahun !== null}
+        title={`Reset Tahun Ajaran ${selectedTahun?.nama_tahun_ajaran || ''}?`}
+        description={`Tindakan ini akan menghapus permanen seluruh ${selectedTahun?.jumlah_siswa ?? 0} akun & data siswa${
+          hapusKelasSaatReset
+            ? ` beserta ${selectedTahun?.jumlah_kelas ?? 0} kelas & kuota`
+            : ' (struktur kelas & kuota tetap disimpan)'
+        } pada Tahun Ajaran ${selectedTahun?.nama_tahun_ajaran || ''}. Pastikan Anda sudah mengunduh cadangan Excel jika data masih diperlukan.`}
+        confirmLabel="Ya, Reset Sekarang"
+        cancelLabel="Batal"
+        confirmTextRequired="RESET"
+        variant="danger"
+        loading={resettingYear}
+        onConfirm={handleConfirmResetYear}
+        onCancel={() => setResetConfirmOpen(false)}
+      />
+
+      {/* Confirm Delete Archived Year Modal */}
+      <ConfirmModal
+        open={deleteYearTarget !== null}
+        title={`Hapus Arsip TA ${deleteYearTarget?.nama_tahun_ajaran || ''}?`}
+        description={`Seluruh arsip Tahun Ajaran ${deleteYearTarget?.nama_tahun_ajaran || ''} termasuk ${deleteYearTarget?.jumlah_siswa ?? 0} akun & data siswa serta ${deleteYearTarget?.jumlah_kelas ?? 0} kelas di dalamnya akan dihapus permanen.`}
+        confirmLabel="Ya, Hapus Permanen"
+        cancelLabel="Batal"
+        confirmTextRequired="HAPUS"
+        variant="danger"
+        loading={deletingYear}
+        onConfirm={handleConfirmDeleteYear}
+        onCancel={() => setDeleteYearTarget(null)}
       />
     </div>
   );

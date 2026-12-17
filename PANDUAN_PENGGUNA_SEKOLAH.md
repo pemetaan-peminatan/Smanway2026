@@ -60,7 +60,7 @@ Buka menu **Data Kelas & Siswa**:
 - **Filter Kelas per Peminatan**: Klik tombol filter (`Semua`, `FISIKA`, `KIMIA`, `IPA`, `IPS`, `SOSIOLOGI`, `GEOGRAFI`) untuk menyaring kartu kelas dengan cepat.
 - **Melihat Daftar Siswa per Kelas**: Klik salah satu kartu kelas. Di halaman detail kelas, Anda dapat mencari siswa berdasarkan Nama/NISN serta mengubah urutan tampilan (**Skor Akhir Tertinggi** atau **Abjad A–Z**).
 - **Melihat Siswa Tertolak**: Klik banner merah **Daftar Siswa Tertolak / Kuota Penuh** (jumlah siswa tertolak tampil langsung pada badge). Guru BK dapat menggunakan daftar ini untuk tindak lanjut/konseling atau penyesuaian kuota.
-- **Pencarian Siswa Global**: Ketik **Nama Lengkap** atau **NISN** pada kolom pencarian di bagian atas. Centang *"Cari di seluruh histori tahun ajaran"* jika ingin mencari siswa dari angkatan tahun sebelumnya.
+- **Pencarian Siswa Global & Semua Akun**: Ketik **Nama Lengkap**, **NISN**, atau **NIS** pada kolom pencarian di bagian atas, atau klik tombol **Semua Akun** untuk menampilkan seluruh siswa yang sudah mendaftar akun (termasuk yang belum mengisi nilai). Centang *"Cari di seluruh histori tahun ajaran"* jika ingin mencari siswa dari angkatan tahun sebelumnya.
 
 #### Membuka Kunci Nilai Siswa (Jika Siswa Salah Input)
 1. Cari nama/NISN siswa lalu klik baris atau kartu siswa untuk membuka jendela **Detail Siswa**.
@@ -73,6 +73,11 @@ Buka menu **Data Kelas & Siswa**:
 2. Klik tombol **Reset Password**.
 3. Ketik password baru (minimal 4 karakter) atau klik tombol pintas **Gunakan NISN sebagai Password**.
 4. Klik **Simpan Password** dan informasikan kata sandi baru tersebut kepada siswa yang bersangkutan.
+
+#### Menghapus Akun & Data Siswa (Jika Ada Akun Ganda / Salah NISN / Siswa Pindah)
+1. Cari siswa melalui pencarian, tombol **Semua Akun**, atau dari daftar kelas, lalu buka jendela **Detail Siswa**.
+2. Klik tombol merah **Hapus Siswa** di bagian bawah jendela, lalu konfirmasi.
+3. Akun login beserta seluruh biodata, nilai, dan penempatan kelas siswa tersebut akan terhapus permanen.
 
 ---
 
@@ -100,6 +105,13 @@ Saat memasuki tahun pelajaran baru (misalnya dari `2026/2027` ke `2027/2028`), *
 - Gunakan dropdown **Tahun Ajaran** di sidebar kiri (atau bagian atas layar HP), lalu pilih tahun ajaran bertanda **(Arsip)**.
 - Seluruh menu (*Dashboard*, *Pengaturan Kuota*, *Data Kelas & Siswa*, dan *Export Excel*) akan menampilkan data tahun tersebut dalam mode **Hanya Baca (Read-Only)** sehingga data sejarah tetap aman.
 - Klik tombol **Kembali ke Tahun Aktif** pada banner kuning untuk kembali mengelola periode berjalan.
+
+#### Cara Reset Data Tahun Ajaran atau Menghapus Arsip
+Jika sekolah ingin mengosongkan kembali data uji coba pada suatu tahun ajaran:
+1. Buka menu **Tahun Ajaran & Laporan**, lalu gulir ke bagian **Zona Berbahaya — Reset Data Tahun Ajaran**.
+2. Tentukan apakah ingin tetap mempertahankan daftar kelas & kuota (default) atau mencentang *"Juga hapus seluruh daftar kelas & kuota"*.
+3. Klik **Reset Tahun Ajaran**, ketik kata **`RESET`**, lalu konfirmasi. Seluruh akun & data siswa pada tahun ajaran tersebut akan dibersihkan tanpa menyentuh akun Admin maupun arsip tahun ajaran lain.
+4. Untuk menghapus sebuah tahun ajaran **Arsip** yang tidak lagi dibutuhkan, klik tombol merah **Hapus** pada baris tahun ajaran arsip di daftar **Riwayat Tahun Ajaran**, lalu ketik **`HAPUS`** untuk mengonfirmasi.
 
 ---
 

@@ -15,6 +15,8 @@ build/
 *.local
 *.db
 *.sqlite3
+DOKUMEN_SERAH_TERIMA_SEKOLAH.md
+DOKUMEN_SERAH_TERIMA_SEKOLAH.docx
 
 # Large Archives & OS/Editor Files
 *.zip
