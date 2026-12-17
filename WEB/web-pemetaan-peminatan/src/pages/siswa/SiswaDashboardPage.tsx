@@ -55,7 +55,9 @@ export function SiswaDashboardPage() {
   const isArsipTahun = profil?.is_tahun_aktif === false;
 
   const isBiodataLengkap = Boolean(
-    profil?.tempat_tanggal_lahir &&
+    profil?.nis &&
+      profil?.jenis_kelamin &&
+      profil?.tempat_tanggal_lahir &&
       profil?.alamat_siswa &&
       profil?.asal_sekolah &&
       profil?.nama_ayah &&

@@ -111,15 +111,16 @@ def clamp(val: float, low: float, high: float) -> float:
     return round(max(low, min(high, val)), 2)
 
 
-def generate_name(rng: random.Random) -> str:
+def generate_name_and_gender(rng: random.Random):
     is_male = rng.random() < 0.48
+    jk = "L" if is_male else "P"
     first = rng.choice(NAMA_DEPAN_L if is_male else NAMA_DEPAN_P)
     last = rng.choice(NAMA_BELAKANG)
     if rng.random() < 0.35:
         mid = rng.choice(NAMA_DEPAN_L if is_male else NAMA_DEPAN_P)
         if mid != first and mid != last:
-            return f"{first} {mid} {last}"
-    return f"{first} {last}"
+            return f"{first} {mid} {last}", jk
+    return f"{first} {last}", jk
 
 
 def main():
@@ -281,11 +282,12 @@ def main():
         seq = 1
         while created < args.count:
             nisn = f"{DUMMY_NISN_PREFIX}{seq:06d}"
+            nis = f"2627{seq:05d}"
             seq += 1
             if nisn in existing_usernames:
                 continue
 
-            nama = generate_name(rng)
+            nama, jenis_kelamin = generate_name_and_gender(rng)
             tempat = rng.choice(TEMPAT_LAHIR)
             hari = rng.randint(1, 28)
             bulan = rng.choice(BULAN_ID)
@@ -353,7 +355,9 @@ def main():
                 id_user=user.id_user,
                 id_tahun_ajaran=ta_aktif.id_tahun_ajaran,
                 nisn=nisn,
+                nis=nis,
                 nama_lengkap=nama,
+                jenis_kelamin=jenis_kelamin,
                 tempat_tanggal_lahir=ttl,
                 alamat_siswa=alamat,
                 status_keluarga="Kandung" if rng.random() < 0.94 else "Tiri",

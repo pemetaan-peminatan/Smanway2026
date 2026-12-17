@@ -33,14 +33,34 @@ def _ensure_schema_migrations() -> None:
     inspector = inspect(engine)
     if "tb_siswa" in inspector.get_table_names():
         existing_cols = {col["name"] for col in inspector.get_columns("tb_siswa")}
-        if "id_angket_pilihan_2" not in existing_cols:
-            with engine.begin() as conn:
+        with engine.begin() as conn:
+            if "id_angket_pilihan_2" not in existing_cols:
                 conn.execute(
                     text(
                         "ALTER TABLE tb_siswa ADD COLUMN id_angket_pilihan_2 INTEGER "
                         "REFERENCES tb_peminatan(id_peminatan)"
                     )
                 )
+            if "nis" not in existing_cols:
+                conn.execute(text("ALTER TABLE tb_siswa ADD COLUMN nis VARCHAR(32)"))
+            if "jenis_kelamin" not in existing_cols:
+                conn.execute(
+                    text("ALTER TABLE tb_siswa ADD COLUMN jenis_kelamin VARCHAR(16)")
+                )
+
+
+def _normalize_jenis_kelamin(raw: Optional[str]) -> Optional[str]:
+    if not raw or not raw.strip():
+        return None
+    val = raw.strip().upper()
+    if val in {"L", "LAKI-LAKI", "LAKI LAKI", "PRIA", "MALE"}:
+        return "L"
+    if val in {"P", "PEREMPUAN", "WANITA", "FEMALE"}:
+        return "P"
+    raise HTTPException(
+        status_code=400,
+        detail="Jenis kelamin harus dipilih L (Laki-laki) atau P (Perempuan).",
+    )
 
 
 def ensure_database_initialized() -> None:
@@ -165,7 +185,9 @@ def _serialize_siswa(s: models.Siswa) -> dict:
         "nama_tahun_ajaran": ta.nama_tahun_ajaran if ta else None,
         "is_tahun_aktif": bool(ta.is_active) if ta else False,
         "nisn": s.nisn,
+        "nis": s.nis,
         "nama_lengkap": s.nama_lengkap,
+        "jenis_kelamin": s.jenis_kelamin,
         "tempat_tanggal_lahir": s.tempat_tanggal_lahir,
         "alamat_siswa": s.alamat_siswa,
         "status_keluarga": s.status_keluarga,
@@ -520,6 +542,8 @@ def update_profil_siswa(
             detail=f"Data Tahun Ajaran {siswa.tahun_ajaran.nama_tahun_ajaran} sudah diarsipkan dan bersifat hanya baca.",
         )
 
+    siswa.nis = (data.nis or "").strip() or None
+    siswa.jenis_kelamin = _normalize_jenis_kelamin(data.jenis_kelamin)
     siswa.tempat_tanggal_lahir = data.tempat_tanggal_lahir
     siswa.alamat_siswa = data.alamat_siswa
     siswa.status_keluarga = data.status_keluarga
@@ -1080,6 +1104,7 @@ def cari_siswa_global(
     query = db.query(models.Siswa).filter(
         models.Siswa.nama_lengkap.ilike(f"%{q_clean}%")
         | models.Siswa.nisn.contains(q_clean)
+        | models.Siswa.nis.contains(q_clean)
     )
     if not semua_tahun:
         ta = _resolve_tahun_ajaran(db, tahun_ajaran_id)
@@ -1143,8 +1168,10 @@ def export_laporan(
 
     base_headers = [
         "Tahun Ajaran",
+        "NIS",
         "NISN",
         "Nama Lengkap",
+        "Jenis Kelamin (L/P)",
         "Tempat Tanggal Lahir",
         "Alamat",
         "Status Keluarga",
@@ -1172,6 +1199,22 @@ def export_laporan(
         "Jurusan Diterima",
         "Kelas Penempatan",
     ]
+    jurusan_headers = [
+        "NIS",
+        "NISN",
+        "Nama Siswa",
+        "Jenis Kelamin (L/P)",
+        "Nilai Raport",
+        "Literasi",
+        "Numerasi",
+        "Kelas",
+    ]
+    kelas_headers = [
+        "NIS",
+        "NISN",
+        "Nama Siswa",
+        "Jenis Kelamin (L/P)",
+    ]
 
     rows_mentah = []
     rows_setelah = []
@@ -1197,11 +1240,17 @@ def export_laporan(
         alamat_ortu = (
             s.alamat_siswa if s.alamat_ortu == "Sama dengan siswa" else s.alamat_ortu
         )
+        nis_val = s.nis or ""
+        jk_val = (s.jenis_kelamin or "").strip().upper()
+        if jk_val not in {"L", "P"}:
+            jk_val = "L" if jk_val.startswith("L") else ("P" if jk_val.startswith("P") else "")
 
         base_row = [
             ta.nama_tahun_ajaran,
+            nis_val,
             s.nisn,
             s.nama_lengkap,
+            jk_val,
             s.tempat_tanggal_lahir or "",
             s.alamat_siswa or "",
             s.status_keluarga or "",
@@ -1235,12 +1284,32 @@ def export_laporan(
         rows_setelah.append(after_row)
 
         if "DITERIMA" in status_akhir.upper():
+            jurusan_row = [
+                nis_val,
+                s.nisn,
+                s.nama_lengkap,
+                jk_val,
+                s.nilai_raport if s.nilai_raport is not None else "",
+                s.nilai_literasi if s.nilai_literasi is not None else "",
+                s.nilai_numerasi if s.nilai_numerasi is not None else "",
+                nama_kelas,
+            ]
+            kelas_row = [
+                nis_val,
+                s.nisn,
+                s.nama_lengkap,
+                jk_val,
+            ]
             by_jurusan.setdefault(nama_jurusan_diterima, []).append(
-                (skor_val, after_row)
+                (skor_val, s.nama_lengkap.lower(), jurusan_row)
             )
-            by_kelas.setdefault(nama_kelas, []).append((skor_val, after_row))
+            by_kelas.setdefault(nama_kelas, []).append(
+                (s.nama_lengkap.lower(), kelas_row)
+            )
 
-        rows_akun.append([ta.nama_tahun_ajaran, s.nama_lengkap, s.nisn, status_akhir])
+        rows_akun.append(
+            [ta.nama_tahun_ajaran, nis_val, s.nama_lengkap, s.nisn, jk_val, status_akhir]
+        )
 
     wb = Workbook()
     wb.remove(wb.active)
@@ -1249,17 +1318,26 @@ def export_laporan(
     _write_styled_sheet(wb, "Data Setelah Diolah", after_headers, rows_setelah)
 
     for jurusan, items in sorted(by_jurusan.items()):
-        sorted_rows = [r for _, r in sorted(items, key=lambda x: x[0], reverse=True)]
-        _write_styled_sheet(wb, f"Jurusan {jurusan}", after_headers, sorted_rows)
+        sorted_rows = [
+            r for _, _, r in sorted(items, key=lambda x: (-x[0], x[1]))
+        ]
+        _write_styled_sheet(wb, f"Jurusan {jurusan}", jurusan_headers, sorted_rows)
 
     for kelas, items in sorted(by_kelas.items()):
-        sorted_rows = [r for _, r in sorted(items, key=lambda x: x[0], reverse=True)]
-        _write_styled_sheet(wb, f"Kelas {kelas}", after_headers, sorted_rows)
+        sorted_rows = [r for _, r in sorted(items, key=lambda x: x[0])]
+        _write_styled_sheet(wb, f"Kelas {kelas}", kelas_headers, sorted_rows)
 
     _write_styled_sheet(
         wb,
         "Daftar Akun Siswa",
-        ["Tahun Ajaran", "Nama Lengkap", "Username (NISN)", "Status Pemetaan"],
+        [
+            "Tahun Ajaran",
+            "NIS",
+            "Nama Lengkap",
+            "Username (NISN)",
+            "Jenis Kelamin (L/P)",
+            "Status Pemetaan",
+        ],
         rows_akun,
     )
 

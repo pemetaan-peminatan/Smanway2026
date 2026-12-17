@@ -15,6 +15,8 @@ class LoginUser(BaseModel):
 
 class UpdateProfil(BaseModel):
     nisn: str
+    nis: Optional[str] = None
+    jenis_kelamin: Optional[str] = None
     tempat_tanggal_lahir: str = ""
     alamat_siswa: str = ""
     status_keluarga: str = ""

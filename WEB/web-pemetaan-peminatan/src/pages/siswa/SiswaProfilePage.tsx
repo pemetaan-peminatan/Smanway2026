@@ -12,7 +12,11 @@ import {
 import { api, ApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { getJurusanName, type ProfilSiswaResponse } from '../../types/api';
+import {
+  formatJenisKelamin,
+  getJurusanName,
+  type ProfilSiswaResponse,
+} from '../../types/api';
 import { StatusBadge } from '../../components/StatusBadge';
 
 function DetailRow({ label, value }: { label: string; value?: string | number | null }) {
@@ -122,7 +126,12 @@ export function SiswaProfilePage() {
           </div>
           <div>
             <DetailRow label="Nama Lengkap" value={profil?.nama_lengkap} />
+            <DetailRow label="NIS" value={profil?.nis} />
             <DetailRow label="NISN" value={profil?.nisn} />
+            <DetailRow
+              label="Jenis Kelamin"
+              value={formatJenisKelamin(profil?.jenis_kelamin)}
+            />
             <DetailRow label="Tempat, Tanggal Lahir" value={profil?.tempat_tanggal_lahir} />
             <DetailRow label="Alamat" value={profil?.alamat_siswa} />
             <DetailRow

@@ -82,8 +82,8 @@ Buka menu **Data Kelas & Siswa**:
 3. File `.xlsx` yang diunduh sudah terbagi rapi menjadi beberapa lembar (*sheet*):
    - **Data Mentah**: Biodata lengkap, nilai, dan Pilihan 1 & 2 seluruh siswa.
    - **Data Setelah Diolah**: Ditambah Skor Akhir, Status Kelulusan, Jurusan Diterima, dan Kelas Penempatan.
-   - **Sheet per Jurusan**: Rekap siswa diterima untuk setiap peminatan.
-   - **Sheet per Kelas**: Daftar peserta didik per rombel kelas (siap dicetak/dibagikan ke wali kelas).
+   - **Sheet per Jurusan**: Rekap siswa diterima per peminatan dengan kolom ringkas: `NIS`, `NISN`, `Nama Siswa`, `Jenis Kelamin (L/P)`, `Nilai Raport`, `Literasi`, `Numerasi`, dan `Kelas`.
+   - **Sheet per Kelas**: Daftar peserta didik per rombel kelas (siap dicetak/dibagikan ke wali kelas) dengan kolom ringkas: `NIS`, `NISN`, `Nama Siswa`, dan `Jenis Kelamin (L/P)`.
    - **Daftar Akun Siswa**: Rekap NISN, nama, dan status kelengkapan data.
 
 ---
@@ -125,7 +125,7 @@ Saat memasuki tahun pelajaran baru (misalnya dari `2026/2027` ke `2027/2028`), *
 ### 2.3 Langkah 1 — Mengisi Data Pribadi & Keluarga
 1. Klik kartu **Data Pribadi & Keluarga** (atau menu **Data Pribadi**).
 2. Isi seluruh bagian dengan benar:
-   - **Biodata Siswa**: Tempat lahir, tanggal lahir, alamat lengkap, status dalam keluarga, anak ke-, dan asal sekolah (SMP/MTs).
+   - **Biodata Siswa**: NIS (Nomor Induk Siswa), Jenis Kelamin (`L`/`P`), tempat lahir, tanggal lahir, alamat lengkap, status dalam keluarga, anak ke-, dan asal sekolah (SMP/MTs).
    - **Data Orang Tua**: Nama & pekerjaan ayah/ibu, alamat (tersedia centang *"Sama dengan alamat siswa"*), dan nomor HP/WhatsApp aktif.
    - **Data Wali**: Bersifat opsional (boleh dikosongkan jika tinggal bersama orang tua kandung).
 3. Klik **Simpan Data Pribadi**. Biodata masih dapat diperbarui kapan saja selama tahun ajaran aktif.

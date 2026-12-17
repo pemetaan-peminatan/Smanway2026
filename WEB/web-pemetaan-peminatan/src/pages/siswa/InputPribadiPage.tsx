@@ -67,6 +67,8 @@ export function InputPribadiPage() {
   const [isArsip, setIsArsip] = useState(false);
 
   // Personal
+  const [nis, setNis] = useState('');
+  const [jenisKelamin, setJenisKelamin] = useState('');
   const [tempatLahir, setTempatLahir] = useState('');
   const [tanggalLahirIso, setTanggalLahirIso] = useState('');
   const [tanggalLahirFallback, setTanggalLahirFallback] = useState('');
@@ -98,6 +100,8 @@ export function InputPribadiPage() {
       try {
         const data = await api.getProfilSiswa(session.nisn);
         setIsArsip(data.is_tahun_aktif === false);
+        setNis(data.nis || '');
+        setJenisKelamin(data.jenis_kelamin || '');
 
         const ttl = data.tempat_tanggal_lahir || '';
         if (ttl.includes(', ')) {
@@ -189,6 +193,8 @@ export function InputPribadiPage() {
     try {
       const res = await api.updateProfilSiswa({
         nisn: session.nisn,
+        nis: nis.trim() || null,
+        jenis_kelamin: jenisKelamin || null,
         tempat_tanggal_lahir: gabunganTtl,
         alamat_siswa: alamatSiswa.trim(),
         status_keluarga: statusKeluarga,
@@ -275,6 +281,34 @@ export function InputPribadiPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                  NIS (Nomor Induk Siswa)
+                </label>
+                <input
+                  type="text"
+                  value={nis}
+                  onChange={(e) => setNis(e.target.value)}
+                  placeholder="Contoh: 262710001"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Jenis Kelamin (L / P)
+                </label>
+                <select
+                  value={jenisKelamin}
+                  onChange={(e) => setJenisKelamin(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">-- Pilih Jenis Kelamin --</option>
+                  <option value="L">L — Laki-laki</option>
+                  <option value="P">P — Perempuan</option>
+                </select>
+              </div>
+
               <div>
                 <label className="mb-1.5 block text-xs font-bold text-slate-700">
                   Tempat Lahir

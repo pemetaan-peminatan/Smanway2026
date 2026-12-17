@@ -13,7 +13,11 @@ import {
   Loader2,
   Check,
 } from 'lucide-react';
-import { getJurusanName, type ProfilSiswaResponse } from '../types/api';
+import {
+  formatJenisKelamin,
+  getJurusanName,
+  type ProfilSiswaResponse,
+} from '../types/api';
 import { api, ApiError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -140,6 +144,11 @@ export function StudentDetailModal({
                 <span className="rounded-lg bg-slate-200/70 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
                   NISN: {student.nisn}
                 </span>
+                {student.nis && (
+                  <span className="rounded-lg bg-slate-200/70 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                    NIS: {student.nis}
+                  </span>
+                )}
                 {student.nama_tahun_ajaran && (
                   <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 ring-1 ring-indigo-200/80">
                     <CalendarRange className="h-3 w-3" />
@@ -223,6 +232,11 @@ export function StudentDetailModal({
                 </h3>
               </div>
               <div className="space-y-2.5">
+                <InfoRow label="NIS" value={student.nis} />
+                <InfoRow
+                  label="Jenis Kelamin"
+                  value={formatJenisKelamin(student.jenis_kelamin)}
+                />
                 <InfoRow
                   label="Tempat, Tanggal Lahir"
                   value={student.tempat_tanggal_lahir}

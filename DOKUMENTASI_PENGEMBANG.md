@@ -111,7 +111,9 @@ erDiagram
         int id_user FK
         int id_tahun_ajaran FK
         varchar nisn UK
+        varchar nis
         varchar nama_lengkap
+        varchar jenis_kelamin
         float nilai_raport
         float nilai_literasi
         float nilai_numerasi
@@ -127,7 +129,7 @@ erDiagram
 - **Master Peminatan (`tb_peminatan`)** memiliki 6 ID baku hasil seeding:
   `1 = FISIKA`, `2 = KIMIA`, `3 = IPA`, `4 = IPS`, `5 = SOSIOLOGI`, `6 = GEOGRAFI`.
 - **Unique Constraint `tb_kelas`**: `(id_tahun_ajaran, nama_kelas)` — nama kelas yang sama (misal `11 IPA 1`) diperbolehkan kembali di tahun ajaran berbeda.
-- **Auto-Migrasi Skema (`_ensure_schema_migrations`)**: Saat startup / request pertama, `main.py` memeriksa keberadaan kolom `id_angket_pilihan_2` pada `tb_siswa` via SQLAlchemy `inspect()` dan menjalankan `ALTER TABLE tb_siswa ADD COLUMN id_angket_pilihan_2 INTEGER` jika belum ada (kompatibel database lama).
+- **Auto-Migrasi Skema (`_ensure_schema_migrations`)**: Saat startup / request pertama, `main.py` memeriksa keberadaan kolom `id_angket_pilihan_2`, `nis`, dan `jenis_kelamin` pada `tb_siswa` via SQLAlchemy `inspect()` dan menjalankan `ALTER TABLE tb_siswa ADD COLUMN ...` secara otomatis jika belum ada (kompatibel database lama SQLite & Supabase PostgreSQL).
 - **Relasi `id_kelas_diterima`**: Menggunakan `ondelete="SET NULL"` agar penghapusan/pembaruan kelas tidak menghapus data siswa.
 
 ---
@@ -171,7 +173,7 @@ Di produksi (Vercel), seluruh path di bawah ini diawali dengan `/api` (misal `PO
 | `GET` | `/kelas/{id_kelas}/siswa` | **Admin** | Daftar siswa yang ditempatkan di kelas tertentu beserta jalur (`Pilihan 1` / `Pilihan 2`) dan skor SPK. |
 | `GET` | `/siswa-ditolak/` | **Admin** | Daftar siswa berstatus ditolak/kuota penuh. Mendukung query `?tahun_ajaran_id=`. |
 | `GET` | `/cari-siswa/` | **Admin** | Pencarian siswa berdasarkan nama atau NISN (`?q=...&tahun_ajaran_id=...&semua_tahun=true|false`). |
-| `GET` | `/export-laporan/` | **Admin** | Mengunduh file Microsoft Excel `.xlsx` multi-sheet. Mendukung query `?tahun_ajaran_id=`. |
+| `GET` | `/export-laporan/` | **Admin** | Mengunduh file Microsoft Excel `.xlsx` multi-sheet (*Data Mentah*, *Data Setelah Diolah*, *Jurusan ...* [NIS, NISN, Nama Siswa, Jenis Kelamin (L/P), Nilai Raport, Literasi, Numerasi, Kelas], *Kelas ...* [NIS, NISN, Nama Siswa, Jenis Kelamin (L/P)], dan *Daftar Akun Siswa*). Mendukung query `?tahun_ajaran_id=`. |
 
 ---
 

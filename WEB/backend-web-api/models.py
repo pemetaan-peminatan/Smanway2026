@@ -108,9 +108,11 @@ class Siswa(Base):
         index=True,
     )
     nisn = Column(String(32), unique=True, index=True, nullable=False)
+    nis = Column(String(32), index=True, nullable=True)
 
     # Data Profil & Keluarga
     nama_lengkap = Column(String(128), nullable=False)
+    jenis_kelamin = Column(String(16), nullable=True)
     tempat_tanggal_lahir = Column(String(128), nullable=True)
     alamat_siswa = Column(String(255), nullable=True)
     status_keluarga = Column(String(32), nullable=True)

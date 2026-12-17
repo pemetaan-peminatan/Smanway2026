@@ -180,7 +180,7 @@ export function AdminKelasPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari siswa berdasarkan Nama Lengkap atau NISN..."
+                placeholder="Cari siswa berdasarkan Nama Lengkap, NISN, atau NIS..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pr-10 pl-11 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:outline-none"
               />
               {searchQuery && (

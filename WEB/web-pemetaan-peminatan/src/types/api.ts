@@ -15,6 +15,14 @@ export function getJurusanName(id?: number | null): string {
   return found ? found.nama : `Peminatan #${id}`;
 }
 
+export function formatJenisKelamin(jk?: string | null): string {
+  if (!jk) return '-';
+  const upper = jk.trim().toUpperCase();
+  if (upper === 'L') return 'L (Laki-laki)';
+  if (upper === 'P') return 'P (Perempuan)';
+  return jk;
+}
+
 export interface DefaultResponse {
   status?: string;
   pesan?: string;
@@ -77,7 +85,9 @@ export interface ProfilSiswaResponse {
   nama_tahun_ajaran?: string | null;
   is_tahun_aktif?: boolean;
   nisn: string;
+  nis?: string | null;
   nama_lengkap: string;
+  jenis_kelamin?: string | null;
   tempat_tanggal_lahir: string | null;
   alamat_siswa: string | null;
   status_keluarga: string | null;
@@ -105,6 +115,8 @@ export interface ProfilSiswaResponse {
 
 export interface UpdateProfilRequest {
   nisn: string;
+  nis: string | null;
+  jenis_kelamin: string | null;
   tempat_tanggal_lahir: string;
   alamat_siswa: string;
   status_keluarga: string;
