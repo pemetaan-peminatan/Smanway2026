@@ -71,7 +71,7 @@ export function AdminDashboardPage() {
 
   const readinessWarning =
     !loadingKelas && totalKelas === 0
-      ? 'Belum ada kelas dan kuota yang diatur. Atur kelas terlebih dahulu di menu Pengaturan Kuota sebelum menjalankan SPK.'
+      ? 'Belum ada kelas dan kuota yang diatur. Atur kelas terlebih dahulu di menu Pengaturan Kuota sebelum menjalankan penjurusan.'
       : !loadingTahun && sudahIsiNilai === 0
         ? 'Belum ada siswa yang mengisi nilai akademik & pilihan peminatan pada tahun ajaran ini.'
         : null;
@@ -98,7 +98,7 @@ export function AdminDashboardPage() {
     },
     {
       step: 3,
-      title: 'Eksekusi SPK',
+      title: 'Proses Penjurusan',
       done: totalTerisi > 0 || totalDitolak > 0,
       desc:
         totalTerisi > 0
@@ -125,7 +125,7 @@ export function AdminDashboardPage() {
       setHasil(res);
       if (res.siswa_diterima && res.siswa_diterima.length > 0) {
         showToast(
-          'Algoritma SPK berhasil dieksekusi untuk tahun ajaran aktif!',
+          'Penjurusan global berhasil dijalankan untuk tahun ajaran aktif!',
           'success'
         );
       } else {
@@ -136,7 +136,7 @@ export function AdminDashboardPage() {
       const msg =
         err instanceof ApiError
           ? err.message
-          : 'Gagal memproses algoritma penjurusan massal.';
+          : 'Gagal memproses penjurusan massal.';
       showToast(msg, 'error');
     } finally {
       setExecuting(false);
@@ -150,7 +150,7 @@ export function AdminDashboardPage() {
         <div>
           <div className="mb-1.5 flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-              Dashboard Admin SPK
+              Dashboard Admin
             </h1>
             {selectedTahun && (
               <span
@@ -324,7 +324,7 @@ export function AdminDashboardPage() {
         </section>
       )}
 
-      {/* Main Action Card: Eksekusi SPK Global (or Archive Info) */}
+      {/* Main Action Card: Penjurusan Global (or Archive Info) */}
       {isViewingArchive ? (
         <div className="rounded-3xl border border-amber-200 bg-white p-6 shadow-xs sm:p-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
@@ -368,14 +368,14 @@ export function AdminDashboardPage() {
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-blue-200">
                 <Sparkles className="h-3.5 w-3.5" />
-                Algoritma SPK & Distribusi Massal • TA{' '}
+                Pemetaan & Distribusi Kelas • TA{' '}
                 {selectedTahun?.nama_tahun_ajaran || ''}
               </span>
               <h2 className="mt-3 text-xl font-extrabold sm:text-2xl">
-                Eksekusi Penjurusan Global
+                Jalankan Penjurusan Global
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-blue-100/85">
-                Hitung skor SPK seluruh siswa Tahun Ajaran aktif berdasarkan bobot{' '}
+                Hitung skor akhir seluruh siswa Tahun Ajaran aktif berdasarkan bobot{' '}
                 <strong>Nilai Rapor (50%)</strong>,{' '}
                 <strong>Literasi (25%)</strong>, dan{' '}
                 <strong>Numerasi (25%)</strong>. Peminatan berfungsi sebagai{' '}
@@ -401,7 +401,7 @@ export function AdminDashboardPage() {
                 {executing ? (
                   <>
                     <Loader2 className="h-5 w-5 animate-spin" />
-                    <span>Memproses SPK...</span>
+                    <span>Memproses Penjurusan...</span>
                   </>
                 ) : (
                   <>
@@ -469,7 +469,7 @@ export function AdminDashboardPage() {
                     <th className="px-6 py-3.5">Nama Siswa</th>
                     <th className="px-6 py-3.5">Kelas Penempatan</th>
                     <th className="px-6 py-3.5">Jalur</th>
-                    <th className="px-6 py-3.5 text-right">Skor Akhir SPK</th>
+                    <th className="px-6 py-3.5 text-right">Skor Akhir</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -531,7 +531,7 @@ export function AdminDashboardPage() {
       <ConfirmModal
         open={confirmOpen}
         title="Jalankan Penjurusan Global?"
-        description={`Sistem akan menghitung ulang skor SPK seluruh siswa pada Tahun Ajaran ${selectedTahun?.nama_tahun_ajaran || 'aktif'} dan mendistribusikan penempatan kelas sesuai kuota. Data arsip tahun ajaran lain tidak terpengaruh.`}
+        description={`Sistem akan menghitung ulang skor akhir seluruh siswa pada Tahun Ajaran ${selectedTahun?.nama_tahun_ajaran || 'aktif'} dan mendistribusikan penempatan kelas sesuai kuota. Data arsip tahun ajaran lain tidak terpengaruh.`}
         confirmLabel="Ya, Jalankan Sekarang"
         variant="primary"
         loading={executing}

@@ -123,7 +123,7 @@ export function AdminDetailKelasPage() {
     setSortByName((prev) => {
       const next = !prev;
       showToast(
-        next ? 'Diurutkan: Abjad (A-Z)' : 'Diurutkan: Skor SPK Tertinggi',
+        next ? 'Diurutkan: Abjad (A-Z)' : 'Diurutkan: Skor Akhir Tertinggi',
         'info'
       );
       return next;
@@ -186,7 +186,7 @@ export function AdminDetailKelasPage() {
           >
             <ArrowUpDown className="h-4 w-4 text-blue-600" />
             <span>
-              {sortByName ? 'Urutan: Abjad (A-Z)' : 'Urutan: Skor SPK'}
+              {sortByName ? 'Urutan: Abjad (A-Z)' : 'Urutan: Skor Akhir'}
             </span>
           </button>
         </div>
@@ -220,7 +220,7 @@ export function AdminDetailKelasPage() {
                   ) : (
                     <th className="px-6 py-3.5">Jalur</th>
                   )}
-                  <th className="px-6 py-3.5 text-right">Skor SPK</th>
+                  <th className="px-6 py-3.5 text-right">Skor Akhir</th>
                   <th className="px-6 py-3.5 text-right">Aksi</th>
                 </tr>
               </thead>

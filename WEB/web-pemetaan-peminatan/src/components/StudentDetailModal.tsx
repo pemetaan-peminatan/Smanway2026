@@ -167,7 +167,7 @@ export function StudentDetailModal({
               <div className="mb-3 flex items-center gap-2 text-blue-800">
                 <GraduationCap className="h-4 w-4" />
                 <h3 className="text-xs font-bold tracking-wider uppercase">
-                  Data Akademik & SPK
+                  Data Akademik & Pemetaan
                 </h3>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -190,7 +190,7 @@ export function StudentDetailModal({
                   </p>
                 </div>
                 <div className="rounded-xl bg-white p-3 shadow-xs">
-                  <p className="text-xs text-slate-500">Skor SPK</p>
+                  <p className="text-xs text-slate-500">Skor Akhir</p>
                   <p className="mt-0.5 text-lg font-bold text-blue-700">
                     {student.skor_spk != null
                       ? student.skor_spk.toFixed(4)

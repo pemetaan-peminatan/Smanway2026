@@ -95,7 +95,7 @@ export function SiswaDashboardPage() {
         : isDitolak
           ? 'Kuota penuh'
           : isNilaiTerisi
-            ? 'Menunggu hasil SPK'
+            ? 'Menunggu hasil pemetaan'
             : 'Belum diproses',
     },
   ];
@@ -132,7 +132,7 @@ export function SiswaDashboardPage() {
 
             <div className="mt-5 inline-flex flex-col gap-1 rounded-2xl bg-white/15 px-4 py-3 backdrop-blur-xs">
               <span className="text-[11px] font-semibold tracking-wider text-white/80 uppercase">
-                Status Pemetaan SPK
+                Status Pemetaan
               </span>
               <span className="text-base font-extrabold tracking-tight text-white sm:text-lg">
                 {loading ? 'Memeriksa status...' : statusText}
@@ -275,7 +275,7 @@ export function SiswaDashboardPage() {
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold tracking-wider text-slate-400 uppercase">
-              Skor Akhir SPK
+              Skor Akhir
             </span>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
               <Award className="h-4 w-4" />

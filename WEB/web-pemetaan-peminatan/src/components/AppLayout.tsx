@@ -35,7 +35,7 @@ const SISWA_NAV: NavItem[] = [
 ];
 
 const ADMIN_NAV: NavItem[] = [
-  { to: '/admin', label: 'Dashboard SPK', shortLabel: 'Beranda', icon: LayoutDashboard, end: true },
+  { to: '/admin', label: 'Dashboard', shortLabel: 'Beranda', icon: LayoutDashboard, end: true },
   { to: '/admin/kuota', label: 'Pengaturan Kuota', shortLabel: 'Kuota', icon: Sliders },
   { to: '/admin/kelas', label: 'Data Kelas & Siswa', shortLabel: 'Kelas', icon: School },
   { to: '/admin/profil', label: 'Tahun Ajaran & Laporan', shortLabel: 'Arsip', icon: CalendarRange },
@@ -83,7 +83,7 @@ export function AppLayout() {
               SMAN 1 WANAYASA
             </p>
             <p className="truncate text-xs font-medium text-slate-500">
-              {isAdmin ? 'Portal Admin SPK' : 'Portal Peminatan Siswa'}
+              {isAdmin ? 'Portal Admin' : 'Portal Peminatan Siswa'}
             </p>
           </div>
         </div>
@@ -187,7 +187,7 @@ export function AppLayout() {
                 SMAN 1 Wanayasa
               </p>
               <p className="text-[11px] font-medium text-slate-500">
-                {isAdmin ? 'Admin SPK' : `NISN: ${session?.nisn}`}
+                {isAdmin ? 'Portal Admin' : `NISN: ${session?.nisn}`}
               </p>
             </div>
           </div>

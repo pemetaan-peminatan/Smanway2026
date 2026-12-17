@@ -241,7 +241,7 @@ export function InputAkademikPage() {
             <p className="text-xs leading-relaxed font-medium">
               <strong>Perhatian:</strong> Setelah disimpan, data akademik dan
               pilihan jurusan akan <strong>otomatis terkunci</strong> untuk menjaga
-              validitas perhitungan SPK. Pastikan semua angka dan pilihan sudah
+              validitas perhitungan pemetaan. Pastikan semua angka dan pilihan sudah
               benar sebelum menyimpan.
             </p>
           </div>
@@ -249,7 +249,7 @@ export function InputAkademikPage() {
           <div className="flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 text-blue-900">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
             <p className="text-xs leading-relaxed">
-              Skor SPK dihitung dari <strong>Nilai Rapor (50%)</strong>,{' '}
+              Skor akhir dihitung dari <strong>Nilai Rapor (50%)</strong>,{' '}
               <strong>Literasi (25%)</strong>, dan{' '}
               <strong>Numerasi (25%)</strong>. Peminatan Pilihan 1 & 2 berfungsi
               sebagai filter penjurusan sesuai ketersediaan kuota.

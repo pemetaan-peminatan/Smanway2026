@@ -1167,7 +1167,7 @@ def export_laporan(
         "Pilihan Jurusan 2",
     ]
     after_headers = base_headers + [
-        "Skor SPK",
+        "Skor Akhir",
         "Status Kelulusan",
         "Jurusan Diterima",
         "Kelas Penempatan",

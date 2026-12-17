@@ -143,7 +143,7 @@ export function SiswaProfilePage() {
               <GraduationCap className="h-5 w-5" />
             </div>
             <h2 className="text-base font-bold text-slate-900">
-              Data Akademik & SPK
+              Data Akademik & Pemetaan
             </h2>
           </div>
           <div>
@@ -159,7 +159,7 @@ export function SiswaProfilePage() {
               value={getJurusanName(profil?.id_angket_pilihan_2)}
             />
             <DetailRow
-              label="Skor SPK"
+              label="Skor Akhir"
               value={profil?.skor_spk != null ? profil.skor_spk.toFixed(4) : '0.0000'}
             />
             <DetailRow

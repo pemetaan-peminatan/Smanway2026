@@ -11,16 +11,16 @@ Panduan ini disusun sebagai buku petunjuk operasional sehari-hari bagi **Admin /
 ### 1.1 Masuk ke Portal Admin
 1. Buka alamat website sekolah di browser (Chrome / Edge / Safari di komputer maupun HP).
 2. Masukkan **Username Admin** dan **Password Admin** yang diberikan oleh tim pengembang/IT sekolah.
-3. Klik **Masuk**. Anda akan diarahkan ke halaman **Dashboard Admin SPK**.
+3. Klik **Masuk**. Anda akan diarahkan ke halaman **Dashboard Admin**.
 
 ### 1.2 Alur Kerja Tahunan Admin (4 Langkah Utama)
-Di halaman **Dashboard Admin SPK**, tersedia panel **Alur Kerja Pemetaan** yang menandai progres persiapan secara otomatis:
+Di halaman **Dashboard Admin**, tersedia panel **Alur Kerja Pemetaan** yang menandai progres persiapan secara otomatis:
 
 | Langkah | Tugas Admin / BK | Menu di Website |
 | :---: | :--- | :--- |
 | **1** | Mengatur daftar kelas dan kapasitas maksimal (kuota) untuk setiap peminatan. | **Pengaturan Kuota** |
-| **2** | Memantau siswa mendaftar akun dan mengisi biodata + nilai + Pilihan 1 & 2. | **Dashboard SPK** & **Data Kelas & Siswa** |
-| **3** | Menjalankan pemetaan massal otomatis menggunakan algoritma SPK. | **Dashboard SPK** |
+| **2** | Memantau siswa mendaftar akun dan mengisi biodata + nilai + Pilihan 1 & 2. | **Dashboard** & **Data Kelas & Siswa** |
+| **3** | Menjalankan pemetaan massal otomatis berdasarkan nilai dan kuota kelas. | **Dashboard** |
 | **4** | Meninjau hasil kelas & siswa tertolak, lalu mengunduh laporan Excel (`.xlsx`). | **Data Kelas & Siswa** & **Tahun Ajaran & Laporan** |
 
 ---
@@ -39,15 +39,15 @@ Di halaman **Dashboard Admin SPK**, tersedia panel **Alur Kerja Pemetaan** yang 
 
 ---
 
-### 1.4 Memantau Pendaftaran & Menjalankan Penjurusan Global (SPK)
-1. Buka **Dashboard Admin SPK**.
+### 1.4 Memantau Pendaftaran & Menjalankan Penjurusan Global
+1. Buka **Dashboard Admin**.
 2. Pantau kartu statistik utama:
    - **Akun Siswa**: menampilkan total siswa yang sudah mendaftar akun dan berapa siswa yang sudah mengisi nilai.
    - **Total Kelas**, **Total Kapasitas**, **Siswa Diterima**, dan **Sisa Kuota**.
 3. Setelah kuota kelas diatur dan seluruh/sebagian besar siswa selesai mengisi nilai akademik, klik tombol **Jalankan Penjurusan Global** → klik **Ya, Jalankan Sekarang**.
 4. Sistem secara otomatis akan:
-   - Menghitung skor SPK dari **Nilai Rapor (50%)**, **Literasi (25%)**, dan **Numerasi (25%)**.
-   - **Tahap 1**: Memeringkat siswa berdasarkan skor SPK tertinggi dan menempatkannya ke kelas sesuai **Pilihan 1 (Utama)**.
+   - Menghitung skor akhir dari **Nilai Rapor (50%)**, **Literasi (25%)**, dan **Numerasi (25%)**.
+   - **Tahap 1**: Memeringkat siswa berdasarkan skor akhir tertinggi dan menempatkannya ke kelas sesuai **Pilihan 1 (Utama)**.
    - **Tahap 2**: Siswa yang tidak tertampung di Pilihan 1 (kuota penuh) akan diseleksi ulang ke sisa kuota **Pilihan 2 (Alternatif)**.
    - Siswa yang tidak tertampung di Pilihan 1 maupun Pilihan 2 akan masuk ke daftar **Siswa Tertolak / Kuota Penuh**.
 5. Anda dapat menjalankan **Penjurusan Global** berkali-kali apabila ada penambahan siswa baru, perubahan kuota, atau perbaikan nilai siswa.
@@ -58,7 +58,7 @@ Di halaman **Dashboard Admin SPK**, tersedia panel **Alur Kerja Pemetaan** yang 
 Buka menu **Data Kelas & Siswa**:
 
 - **Filter Kelas per Peminatan**: Klik tombol filter (`Semua`, `FISIKA`, `KIMIA`, `IPA`, `IPS`, `SOSIOLOGI`, `GEOGRAFI`) untuk menyaring kartu kelas dengan cepat.
-- **Melihat Daftar Siswa per Kelas**: Klik salah satu kartu kelas. Di halaman detail kelas, Anda dapat mencari siswa berdasarkan Nama/NISN serta mengubah urutan tampilan (**Skor SPK Tertinggi** atau **Abjad A–Z**).
+- **Melihat Daftar Siswa per Kelas**: Klik salah satu kartu kelas. Di halaman detail kelas, Anda dapat mencari siswa berdasarkan Nama/NISN serta mengubah urutan tampilan (**Skor Akhir Tertinggi** atau **Abjad A–Z**).
 - **Melihat Siswa Tertolak**: Klik banner merah **Daftar Siswa Tertolak / Kuota Penuh** (jumlah siswa tertolak tampil langsung pada badge). Guru BK dapat menggunakan daftar ini untuk tindak lanjut/konseling atau penyesuaian kuota.
 - **Pencarian Siswa Global**: Ketik **Nama Lengkap** atau **NISN** pada kolom pencarian di bagian atas. Centang *"Cari di seluruh histori tahun ajaran"* jika ingin mencari siswa dari angkatan tahun sebelumnya.
 
@@ -81,7 +81,7 @@ Buka menu **Data Kelas & Siswa**:
 2. Pada bagian **Riwayat Tahun Ajaran**, klik tombol **Excel** pada tahun ajaran mana pun yang ingin diunduh (baik tahun aktif maupun tahun arsip), **atau** klik tombol hijau **Unduh Laporan Excel** di bagian bawah.
 3. File `.xlsx` yang diunduh sudah terbagi rapi menjadi beberapa lembar (*sheet*):
    - **Data Mentah**: Biodata lengkap, nilai, dan Pilihan 1 & 2 seluruh siswa.
-   - **Data Setelah Diolah**: Ditambah Skor SPK, Status Kelulusan, Jurusan Diterima, dan Kelas Penempatan.
+   - **Data Setelah Diolah**: Ditambah Skor Akhir, Status Kelulusan, Jurusan Diterima, dan Kelas Penempatan.
    - **Sheet per Jurusan**: Rekap siswa diterima untuk setiap peminatan.
    - **Sheet per Kelas**: Daftar peserta didik per rombel kelas (siap dicetak/dibagikan ke wali kelas).
    - **Daftar Akun Siswa**: Rekap NISN, nama, dan status kelengkapan data.
@@ -164,10 +164,10 @@ Siswa melapor ke Admin / Guru BK dengan menyebutkan **NISN**. Admin membuka deta
 Demi keamanan, sesi login memiliki masa berlaku (default 7 hari). Jika sesi berakhir, sistem akan menampilkan pemberitahuan dan mengarahkan Anda ke halaman Login untuk masuk kembali. Seluruh data yang sudah disimpan tetap aman di database.
 
 **4. Apakah data siswa tahun lalu akan hilang jika Admin membuat Tahun Ajaran baru?**  
-**Tidak.** Seluruh data siswa, nilai, kelas, dan hasil SPK tahun ajaran lama tersimpan permanen sebagai **Arsip Histori** di database, tetap dapat dilihat lewat pemilih Tahun Ajaran, dan tetap bisa diunduh ke Excel kapan saja.
+**Tidak.** Seluruh data siswa, nilai, kelas, dan hasil pemetaan tahun ajaran lama tersimpan permanen sebagai **Arsip Histori** di database, tetap dapat dilihat lewat pemilih Tahun Ajaran, dan tetap bisa diunduh ke Excel kapan saja.
 
-**5. Bagaimana cara perhitungan skor SPK?**  
-Sistem menggunakan metode **SAW (Simple Additive Weighting)** dengan normalisasi nilai terhadap nilai tertinggi pada tahun ajaran yang sama:
+**5. Bagaimana cara perhitungan skor pemetaan?**  
+Sistem menormalisasi nilai setiap siswa terhadap nilai tertinggi pada tahun ajaran yang sama dengan pembobotan:
 - Nilai Rapor: **50%**
 - Skor Literasi: **25%**
 - Skor Numerasi: **25%**  

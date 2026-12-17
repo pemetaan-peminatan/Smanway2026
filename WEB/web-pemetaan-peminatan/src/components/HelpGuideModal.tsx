@@ -83,8 +83,8 @@ export function HelpGuideModal({ open, isAdmin, onClose }: HelpGuideModalProps) 
                       desc: 'Pantau kartu Akun Siswa di Dashboard untuk melihat jumlah siswa yang sudah mendaftar dan yang sudah mengisi nilai.',
                     },
                     {
-                      title: '3. Jalankan Penjurusan Global (SPK)',
-                      desc: 'Klik "Jalankan Penjurusan Global". Sistem menghitung skor dari Nilai Rapor (50%), Literasi (25%), dan Numerasi (25%), lalu memfilter Tahap 1 (Pilihan 1) dan Tahap 2 (Pilihan 2).',
+                      title: '3. Jalankan Penjurusan Global',
+                      desc: 'Klik "Jalankan Penjurusan Global". Sistem menghitung skor akhir dari Nilai Rapor (50%), Literasi (25%), dan Numerasi (25%), lalu memfilter Tahap 1 (Pilihan 1) dan Tahap 2 (Pilihan 2).',
                     },
                     {
                       title: '4. Periksa Kelas, Siswa Tertolak & Unduh Excel',

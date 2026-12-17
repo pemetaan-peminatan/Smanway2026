@@ -218,7 +218,7 @@ export function AdminProfilePage() {
             </h3>
             <p className="mt-1 text-sm leading-relaxed text-slate-600">
               Buka periode pemetaan peminatan baru untuk angkatan berikutnya.
-              Seluruh data siswa, nilai, kelas, dan hasil SPK tahun ajaran{' '}
+              Seluruh data siswa, nilai, kelas, dan hasil pemetaan tahun ajaran{' '}
               <strong>{activeTahun?.nama_tahun_ajaran || 'sebelumnya'}</strong>{' '}
               <strong>tidak akan dihapus</strong> — otomatis tersimpan sebagai
               arsip histori di database dan tetap dapat diakses kapan saja.
@@ -430,7 +430,7 @@ export function AdminProfilePage() {
               {selectedTahun?.nama_tahun_ajaran || '-'} (.xlsx)
             </h3>
             <p className="mt-1 text-sm leading-relaxed text-slate-600">
-              Ekspor seluruh data siswa, hasil SPK, pembagian per jurusan & kelas,
+              Ekspor seluruh data siswa, hasil pemetaan, pembagian per jurusan & kelas,
               serta daftar akun siswa pada tahun ajaran yang sedang dipilih ke
               format Microsoft Excel multi-sheet.
             </p>
@@ -497,7 +497,7 @@ export function AdminProfilePage() {
       <ConfirmModal
         open={activateTarget !== null}
         title={`Aktifkan Tahun Ajaran ${activateTarget?.nama_tahun_ajaran || ''}?`}
-        description={`Tahun ajaran ${activateTarget?.nama_tahun_ajaran || ''} akan menjadi periode aktif untuk pendaftaran siswa baru, pengisian nilai, dan eksekusi SPK. Data tahun ajaran lain tetap tersimpan aman sebagai arsip.`}
+        description={`Tahun ajaran ${activateTarget?.nama_tahun_ajaran || ''} akan menjadi periode aktif untuk pendaftaran siswa baru, pengisian nilai, dan proses penjurusan. Data tahun ajaran lain tetap tersimpan aman sebagai arsip.`}
         confirmLabel="Ya, Jadikan Aktif"
         variant="warning"
         loading={activating}
